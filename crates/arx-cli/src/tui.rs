@@ -805,8 +805,13 @@ fn render_splash(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
     let lines = vec![
         Line::from(""),
         Line::from(vec![
-            Span::styled("    ╭───╮                ", Style::default().fg(WARM_WHITE)),
-            Span::styled("╱█████╗", Style::default().fg(BURNT_ORANGE)),
+            Span::styled("    ╭───╮             ", Style::default().fg(WARM_WHITE)),
+            Span::styled(
+                "╱╲",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
         ]),
         Line::from(vec![
             Span::styled("    │ ", Style::default().fg(WARM_WHITE)),
@@ -816,15 +821,25 @@ fn render_splash(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
                     .fg(BURNT_ORANGE)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(" │━━━━╲          ", Style::default().fg(WARM_WHITE)),
-            Span::styled("╱█████╔╝", Style::default().fg(BURNT_ORANGE)),
+            Span::styled(" │━━╲       ", Style::default().fg(WARM_WHITE)),
+            Span::styled(
+                "╱  ╲",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
         ]),
         Line::from(vec![
-            Span::styled("    ╰───╯     ╲        ", Style::default().fg(WARM_WHITE)),
-            Span::styled("╱█████╔╝", Style::default().fg(BURNT_ORANGE)),
+            Span::styled("    ╰───╯   ╲     ", Style::default().fg(WARM_WHITE)),
+            Span::styled(
+                "╱   ╱",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
         ]),
         Line::from(vec![
-            Span::styled("    ╭───╮     ", Style::default().fg(WARM_WHITE)),
+            Span::styled("    ╭───╮   ", Style::default().fg(WARM_WHITE)),
             Span::styled(
                 "╭───╮",
                 Style::default()
@@ -832,7 +847,12 @@ fn render_splash(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
                     .add_modifier(Modifier::BOLD),
             ),
             Span::styled("   ", Style::default()),
-            Span::styled("╱█████╔╝", Style::default().fg(BURNT_ORANGE)),
+            Span::styled(
+                "╱",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
             Span::styled(
                 "     A P I R E S I L I E N C E - X",
                 Style::default().fg(WARM_WHITE).add_modifier(Modifier::BOLD),
@@ -846,7 +866,7 @@ fn render_splash(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
                     .fg(BURNT_ORANGE)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(" │━━━━━", Style::default().fg(WARM_WHITE)),
+            Span::styled(" │━━━", Style::default().fg(WARM_WHITE)),
             Span::styled(
                 "│ ◉ │",
                 Style::default()
@@ -854,7 +874,7 @@ fn render_splash(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
                     .add_modifier(Modifier::BOLD),
             ),
             Span::styled(
-                "━━━━━━━━━━▶",
+                "━━▶",
                 Style::default()
                     .fg(BURNT_ORANGE)
                     .add_modifier(Modifier::BOLD),
@@ -865,7 +885,7 @@ fn render_splash(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
             ),
         ]),
         Line::from(vec![
-            Span::styled("    ╰───╯     ", Style::default().fg(WARM_WHITE)),
+            Span::styled("    ╰───╯   ", Style::default().fg(WARM_WHITE)),
             Span::styled(
                 "╰───╯",
                 Style::default()
@@ -873,11 +893,21 @@ fn render_splash(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
                     .add_modifier(Modifier::BOLD),
             ),
             Span::styled("   ", Style::default()),
-            Span::styled("╲█████╗", Style::default().fg(BURNT_ORANGE)),
+            Span::styled(
+                "╲",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
         ]),
         Line::from(vec![
-            Span::styled("    ╭───╮     ╱        ", Style::default().fg(WARM_WHITE)),
-            Span::styled("╲█████╗", Style::default().fg(BURNT_ORANGE)),
+            Span::styled("    ╭───╮   ╱     ", Style::default().fg(WARM_WHITE)),
+            Span::styled(
+                "╲   ╲",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
         ]),
         Line::from(vec![
             Span::styled("    │ ", Style::default().fg(WARM_WHITE)),
@@ -887,12 +917,22 @@ fn render_splash(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
                     .fg(BURNT_ORANGE)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(" │━━━━╱          ", Style::default().fg(WARM_WHITE)),
-            Span::styled("╲█████╗", Style::default().fg(BURNT_ORANGE)),
+            Span::styled(" │━━╱       ", Style::default().fg(WARM_WHITE)),
+            Span::styled(
+                "╲  ╱",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
         ]),
         Line::from(vec![
-            Span::styled("    ╰───╯                ", Style::default().fg(WARM_WHITE)),
-            Span::styled("╚═════╝", Style::default().fg(BURNT_ORANGE)),
+            Span::styled("    ╰───╯             ", Style::default().fg(WARM_WHITE)),
+            Span::styled(
+                "╲╱",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
         ]),
         Line::from(""),
         Line::from(Span::styled(
