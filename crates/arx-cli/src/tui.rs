@@ -18,8 +18,8 @@ use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{
-    Bar, BarChart, BarGroup, Block, Borders, Cell, Gauge, Paragraph, Row, Sparkline, Table, Tabs,
-    Wrap,
+    Bar, BarChart, BarGroup, Block, BorderType, Borders, Cell, Clear, Gauge, Paragraph, Row,
+    Sparkline, Table, Tabs, Wrap,
 };
 use ratatui::{Frame, Terminal};
 use serde_json::json;
@@ -30,11 +30,12 @@ use arx_adapter::{
 use arx_core::models::ExplainableDriftReport;
 use arx_core::{
     AdapterLifecycleState, AdapterProposal, AdapterSandbox, ApiEndpoint, ApiObservation, ArxConfig,
-    ArxError, ArxResult, AuditEntry, AuditEntryInput, Clock, DependencyEdge, DependencyNode,
-    EndpointId, ImpactAnalysisRun, SandboxLimits, StateStore, SystemClock,
+    ArxError, ArxResult, AuditEntry, AuditEntryInput, AuditSink, Clock, DependencyEdge,
+    DependencyNode, EndpointId, HttpMethod, ImpactAnalysisRun, SandboxLimits, StateStore,
+    SystemClock,
 };
 use arx_drift::{BehaviouralDriftEngine, FingerprintBuilder, ImpactAnalysisEngine};
-use arx_probe::{ApiObserver, BoundedHttpClient};
+use arx_probe::{validate_outbound_url, ApiObserver, BoundedHttpClient};
 use arx_store::{JsonlAuditSink, SqliteStore};
 
 use crate::api::SimTargets;
@@ -175,6 +176,38 @@ pub struct TuiState {
     pub status_is_err: bool,
     /// Animation frame counter for live spinner & signal pulse.
     pub tick: u64,
+    /// Interactive modal state for registering a new endpoint (`n`).
+    pub endpoint_modal: NewEndpointModal,
+}
+
+/// Interactive 5-field modal for registering a new upstream API endpoint in `arx tui`.
+#[derive(Debug, Clone)]
+pub struct NewEndpointModal {
+    /// Whether the modal is currently open.
+    pub open: bool,
+    /// Active field index (0..5).
+    pub active_field: usize,
+    /// Field values: `[endpoint_id, service_name, method, path_template, base_url]`.
+    pub fields: [String; 5],
+    /// Inline validation or persistence error, if any.
+    pub error: Option<String>,
+}
+
+impl Default for NewEndpointModal {
+    fn default() -> Self {
+        Self {
+            open: false,
+            active_field: 0,
+            fields: [
+                String::new(),
+                String::new(),
+                "GET".to_string(),
+                "/".to_string(),
+                "http://127.0.0.1:9101".to_string(),
+            ],
+            error: None,
+        }
+    }
 }
 
 impl Default for TuiState {
@@ -196,10 +229,12 @@ impl Default for TuiState {
             outbox: Vec::new(),
             sims: Vec::new(),
             recovery_preview: None,
-            status_line: "Press Enter to enter workspace · [1-8] tabs · [r] refresh · [q] quit"
-                .to_string(),
+            status_line:
+                "Press [n] new endpoint · [o] observe · [f] fingerprint · [1-8] tabs · [q] quit"
+                    .to_string(),
             status_is_err: false,
             tick: 0,
+            endpoint_modal: NewEndpointModal::default(),
         }
     }
 }
@@ -342,8 +377,47 @@ async fn run_event_loop(
                         }
                     }
 
+                    if state.endpoint_modal.open {
+                        match key.code {
+                            KeyCode::Esc => {
+                                state.endpoint_modal.open = false;
+                                state.endpoint_modal.error = None;
+                            }
+                            KeyCode::Tab | KeyCode::Down => {
+                                state.endpoint_modal.active_field =
+                                    (state.endpoint_modal.active_field + 1) % 5;
+                            }
+                            KeyCode::BackTab | KeyCode::Up => {
+                                state.endpoint_modal.active_field =
+                                    (state.endpoint_modal.active_field + 4) % 5;
+                            }
+                            KeyCode::Backspace => {
+                                let idx = state.endpoint_modal.active_field;
+                                state.endpoint_modal.fields[idx].pop();
+                            }
+                            KeyCode::Char(ch) => {
+                                let idx = state.endpoint_modal.active_field;
+                                if !ch.is_control() && state.endpoint_modal.fields[idx].len() < 128
+                                {
+                                    state.endpoint_modal.fields[idx].push(ch);
+                                }
+                            }
+                            KeyCode::Enter => {
+                                submit_new_endpoint_modal(state, store, audit, cfg, sims).await;
+                            }
+                            _ => {}
+                        }
+                        continue;
+                    }
+
                     match key.code {
                         KeyCode::Char('q') | KeyCode::Esc => break,
+                        KeyCode::Char('n') => {
+                            state.endpoint_modal = NewEndpointModal {
+                                open: true,
+                                ..NewEndpointModal::default()
+                            };
+                        }
                         KeyCode::Tab | KeyCode::Right => {
                             state.active_tab = state.active_tab.next();
                         }
@@ -394,6 +468,9 @@ async fn run_event_loop(
                         KeyCode::Char('o') => {
                             run_observe_action(state, store, audit, cfg, sims).await;
                         }
+                        KeyCode::Char('f') => {
+                            run_fingerprint_action(state, store, audit, sims).await;
+                        }
                         KeyCode::Char('d') => {
                             run_diff_action(state, store);
                         }
@@ -418,6 +495,189 @@ async fn run_event_loop(
         }
     }
     Ok(())
+}
+
+fn validate_tui_identifier(field: &str, raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 64 {
+        return Err(format!("{field} must be 1..=64 characters"));
+    }
+    if !trimmed
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    {
+        return Err(format!(
+            "{field} may only contain ASCII letters, digits, '-', '_', or '.'"
+        ));
+    }
+    Ok(trimmed.to_string())
+}
+
+async fn submit_new_endpoint_modal(
+    state: &mut TuiState,
+    store: &Arc<SqliteStore>,
+    audit: &Arc<JsonlAuditSink>,
+    cfg: &ArxConfig,
+    sims: &SimTargets,
+) {
+    let ep_id_str = match validate_tui_identifier("Endpoint ID", &state.endpoint_modal.fields[0]) {
+        Ok(v) => v,
+        Err(e) => {
+            state.endpoint_modal.error = Some(e);
+            return;
+        }
+    };
+    let service_name =
+        match validate_tui_identifier("Service Name", &state.endpoint_modal.fields[1]) {
+            Ok(v) => v,
+            Err(e) => {
+                state.endpoint_modal.error = Some(e);
+                return;
+            }
+        };
+    let method_raw = state.endpoint_modal.fields[2].trim().to_ascii_uppercase();
+    let method: HttpMethod = match serde_json::from_str(&format!("\"{method_raw}\"")) {
+        Ok(m) => m,
+        Err(_) => {
+            state.endpoint_modal.error = Some(format!(
+                "Unsupported HTTP method '{method_raw}' (use GET, POST, PUT, PATCH, DELETE)"
+            ));
+            return;
+        }
+    };
+    let path_template = state.endpoint_modal.fields[3].trim().to_string();
+    if path_template.is_empty()
+        || !path_template.starts_with('/')
+        || path_template.len() > 256
+        || path_template
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control())
+    {
+        state.endpoint_modal.error =
+            Some("API Path must start with '/', be 1..=256 chars, and have no spaces".to_string());
+        return;
+    }
+    let base_url = state.endpoint_modal.fields[4]
+        .trim()
+        .trim_end_matches('/')
+        .to_string();
+    let full_target = format!("{base_url}{path_template}");
+    if let Err(e) = validate_outbound_url(&full_target, cfg.allow_insecure_http_local) {
+        state.endpoint_modal.error = Some(format!("URL blocked: {e}"));
+        return;
+    }
+    let ep_id = EndpointId(ep_id_str.clone());
+    match store.get_endpoint(&ep_id) {
+        Ok(Some(_)) => {
+            state.endpoint_modal.error = Some(format!("Endpoint '{ep_id_str}' already exists"));
+            return;
+        }
+        Ok(None) => {}
+        Err(e) => {
+            state.endpoint_modal.error = Some(format!("Storage error: {e}"));
+            return;
+        }
+    }
+
+    let ep = ApiEndpoint {
+        endpoint_id: ep_id,
+        service_name: service_name.clone(),
+        method,
+        path_template: path_template.clone(),
+        base_url: base_url.clone(),
+        auth_profile: None,
+        tags: BTreeMap::new(),
+    };
+    if let Err(e) = store.upsert_endpoint(&ep, SystemClock.now_utc_ms()) {
+        state.endpoint_modal.error = Some(format!("Failed to save endpoint: {e}"));
+        return;
+    }
+    let _ = audit.append(AuditEntryInput {
+        actor: "arx-tui".to_string(),
+        action: "ENDPOINT_REGISTERED".to_string(),
+        resource_id: ep_id_str.clone(),
+        payload: json!({
+            "service_name": service_name,
+            "method": method,
+            "path_template": path_template,
+            "base_url": base_url,
+        }),
+    });
+
+    state.endpoint_modal.open = false;
+    state.endpoint_modal.error = None;
+    let _ = state.refresh(store, audit, sims).await;
+    if let Some(pos) = state
+        .endpoints
+        .iter()
+        .position(|e| e.endpoint_id.0 == ep_id_str)
+    {
+        state.selected_ep_idx = pos;
+        let _ = state.refresh(store, audit, sims).await;
+    }
+    state.active_tab = TuiTab::Endpoints;
+    state.status_line = format!(
+        "Registered endpoint '{}' — press [o] to observe it live.",
+        ep_id_str
+    );
+    state.status_is_err = false;
+}
+
+async fn run_fingerprint_action(
+    state: &mut TuiState,
+    store: &Arc<SqliteStore>,
+    audit: &Arc<JsonlAuditSink>,
+    sims: &SimTargets,
+) {
+    let Some(ep) = state.selected_endpoint().cloned() else {
+        state.status_line = "No endpoint selected — press [n] to register one.".to_string();
+        state.status_is_err = true;
+        return;
+    };
+    let obs = match store.list_observations(Some(&ep.endpoint_id), 50) {
+        Ok(o) if !o.is_empty() => o,
+        Ok(_) => {
+            state.status_line = format!(
+                "No observations for '{}' yet — press [o] to observe first.",
+                ep.endpoint_id.0
+            );
+            state.status_is_err = true;
+            return;
+        }
+        Err(e) => {
+            state.status_line = format!("Observation lookup failed: {e}");
+            state.status_is_err = true;
+            return;
+        }
+    };
+    match FingerprintBuilder::from_observations(&ep.endpoint_id, &obs, SystemClock.now_utc_ms()) {
+        Ok(fp) => {
+            if let Err(e) = store.save_fingerprint(&fp) {
+                state.status_line = format!("Failed to save fingerprint: {e}");
+                state.status_is_err = true;
+                return;
+            }
+            let _ = audit.append(AuditEntryInput {
+                actor: "arx-tui".to_string(),
+                action: "FINGERPRINT_BUILT".to_string(),
+                resource_id: ep.endpoint_id.0.clone(),
+                payload: json!({
+                    "fingerprint_id": fp.fingerprint_id,
+                    "sample_count": fp.sample_count,
+                }),
+            });
+            let _ = state.refresh(store, audit, sims).await;
+            state.status_line = format!(
+                "Saved baseline fingerprint {} ({} samples).",
+                fp.fingerprint_id, fp.sample_count
+            );
+            state.status_is_err = false;
+        }
+        Err(e) => {
+            state.status_line = format!("Fingerprint build failed: {e}");
+            state.status_is_err = true;
+        }
+    }
 }
 
 async fn run_observe_action(
@@ -787,6 +1047,97 @@ pub fn render_ui(frame: &mut Frame<'_>, state: &TuiState) {
     }
 
     render_footer(frame, chunks[3], state);
+
+    if state.endpoint_modal.open {
+        render_endpoint_modal(frame, area, state);
+    }
+}
+
+fn render_endpoint_modal(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
+    let width = area.width.saturating_sub(8).clamp(32, 72);
+    let height = area.height.saturating_sub(4).clamp(14, 18);
+    let popup = Rect::new(
+        area.x + (area.width.saturating_sub(width)) / 2,
+        area.y + (area.height.saturating_sub(height)) / 2,
+        width,
+        height,
+    );
+    frame.render_widget(Clear, popup);
+
+    let block = Block::default()
+        .title(Span::styled(
+            " New Upstream Endpoint ([Tab] Field · [Enter] Save · [Esc] Cancel) ",
+            Style::default()
+                .fg(BURNT_ORANGE)
+                .add_modifier(Modifier::BOLD),
+        ))
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(BURNT_ORANGE))
+        .style(Style::default().bg(GRAPHITE_BG).fg(WARM_WHITE));
+    let inner = block.inner(popup);
+    frame.render_widget(block, popup);
+
+    let labels = [
+        ("Endpoint ID  ", "e.g. inv-item-1 (no spaces)"),
+        ("Service Name ", "e.g. inventory"),
+        ("Method       ", "GET / POST / PUT / PATCH / DELETE"),
+        ("API Path     ", "e.g. /items/itm_1"),
+        ("Base URL     ", "e.g. http://127.0.0.1:9103 or https://..."),
+    ];
+    let mut lines: Vec<Line<'_>> = Vec::with_capacity(11);
+    lines.push(Line::from(Span::styled(
+        "Register a new endpoint directly into SQLite + Audit Log:",
+        Style::default().fg(MUTED_GREY),
+    )));
+    lines.push(Line::from(""));
+
+    for (idx, (label, hint)) in labels.iter().enumerate() {
+        let active = idx == state.endpoint_modal.active_field;
+        let val = &state.endpoint_modal.fields[idx];
+        let display = if val.is_empty() && !active {
+            hint.to_string()
+        } else if active {
+            format!("{val}▌")
+        } else {
+            val.clone()
+        };
+        let label_style = if active {
+            Style::default()
+                .fg(BURNT_ORANGE)
+                .add_modifier(Modifier::BOLD)
+        } else {
+            Style::default().fg(MUTED_GREY)
+        };
+        let val_style = if val.is_empty() && !active {
+            Style::default().fg(Color::Rgb(107, 114, 128))
+        } else if active {
+            Style::default().fg(WARM_WHITE).bg(SURFACE_BG)
+        } else {
+            Style::default().fg(WARM_WHITE)
+        };
+        lines.push(Line::from(vec![
+            Span::styled(if active { " › " } else { "   " }, label_style),
+            Span::styled(*label, label_style),
+            Span::styled(": ", Style::default().fg(MUTED_GREY)),
+            Span::styled(display, val_style),
+        ]));
+    }
+
+    lines.push(Line::from(""));
+    if let Some(err) = &state.endpoint_modal.error {
+        lines.push(Line::from(Span::styled(
+            format!(" ✕ {err}"),
+            Style::default().fg(CRIT_RED),
+        )));
+    } else {
+        lines.push(Line::from(Span::styled(
+            " Tip: Simulators run on 127.0.0.1:9101 (cust), :9102 (pay), :9103 (inv)",
+            Style::default().fg(INFO_SKY),
+        )));
+    }
+
+    frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
 }
 
 fn panel_block(title: &str) -> Block<'_> {
@@ -796,7 +1147,6 @@ fn panel_block(title: &str) -> Block<'_> {
             Style::default().fg(WARM_WHITE).add_modifier(Modifier::BOLD),
         ))
         .borders(Borders::ALL)
-        .border_type(ratatui::widgets::BorderType::Rounded)
         .border_style(Style::default().fg(Color::Rgb(63, 67, 78)))
         .style(Style::default().bg(SURFACE_BG).fg(WARM_WHITE))
 }
@@ -1242,32 +1592,14 @@ fn render_overview(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
         cols[0],
     );
 
-    let wave_frames = ["▁▂▃▂", "▂▃▅▃", "▃▅▆▅", "▂▃▅▃"];
-    let wave = wave_frames[(state.tick as usize) % wave_frames.len()];
     let rows: Vec<Row<'_>> = state
         .sims
         .iter()
         .map(|s| {
-            let drifted = s.online && s.scenario != "baseline";
-            let (status_txt, status_style) = if !s.online {
-                ("✕ OFFLINE".to_string(), Style::default().fg(CRIT_RED))
-            } else if drifted {
-                let icon = if state.tick.is_multiple_of(3) {
-                    "▲"
-                } else {
-                    "△"
-                };
-                (
-                    format!("{icon} DRIFTED"),
-                    Style::default()
-                        .fg(WARN_YELLOW)
-                        .add_modifier(Modifier::BOLD),
-                )
+            let status_style = if s.online {
+                Style::default().fg(HEALTHY_GREEN)
             } else {
-                (
-                    format!("● ONLINE {wave}"),
-                    Style::default().fg(HEALTHY_GREEN),
-                )
+                Style::default().fg(CRIT_RED)
             };
             let scen_style = if s.scenario == "baseline" {
                 Style::default().fg(MUTED_GREY)
@@ -1278,7 +1610,7 @@ fn render_overview(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
             };
             Row::new(vec![
                 Cell::from(s.label.clone()),
-                Cell::from(status_txt).style(status_style),
+                Cell::from(if s.online { "ONLINE" } else { "OFFLINE" }).style(status_style),
                 Cell::from(s.scenario.clone()).style(scen_style),
             ])
         })
@@ -1286,9 +1618,9 @@ fn render_overview(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
     let table = Table::new(
         rows,
         [
-            Constraint::Percentage(34),
-            Constraint::Percentage(28),
-            Constraint::Percentage(38),
+            Constraint::Percentage(36),
+            Constraint::Percentage(20),
+            Constraint::Percentage(44),
         ],
     )
     .header(
@@ -1415,7 +1747,9 @@ fn render_endpoints(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
         [Constraint::Percentage(42), Constraint::Percentage(58)],
     )
     .header(Row::new(["ID (j/k)", "Method & Path"]).style(Style::default().fg(MUTED_GREY)))
-    .block(panel_block("Registered Endpoints"));
+    .block(panel_block(
+        "Registered Endpoints ([n] New · [o] Observe · [f] Fingerprint)",
+    ));
     frame.render_widget(ep_table, cols[0]);
 
     let obs_rows: Vec<Row<'_>> = state
@@ -1869,7 +2203,10 @@ fn render_help(frame: &mut Frame<'_>, area: Rect) {
         Line::from("  1 - 8 / Tab / Left-Right : Switch workspace views"),
         Line::from("  j / k / Up / Down        : Select endpoint or adapter row"),
         Line::from("  r                        : Refresh SQLite, audit & simulator health"),
-        Line::from("  o                        : Observe selected endpoint via live HTTP"),
+        Line::from("  n                        : Register a new upstream API endpoint"),
+        Line::from(
+            "  o / f                    : Observe selected endpoint / Build baseline fingerprint",
+        ),
         Line::from("  d                        : Compute Behavioural Drift Diff"),
         Line::from("  i                        : Run Adapter-Aware Impact Analysis"),
         Line::from(
@@ -1896,8 +2233,12 @@ fn render_footer(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
     } else {
         HEALTHY_GREEN
     };
+    let spin = claude_spinner(state.tick);
     let line = Line::from(vec![
-        Span::styled(" › ", Style::default().fg(BURNT_ORANGE)),
+        Span::styled(
+            format!(" {spin} Status: "),
+            Style::default().fg(BURNT_ORANGE),
+        ),
         Span::styled(state.status_line.clone(), Style::default().fg(color)),
     ]);
     frame.render_widget(Paragraph::new(line).block(panel_block("Command Bar")), area);
@@ -1927,5 +2268,12 @@ mod tests {
         let tiny = TestBackend::new(30, 8);
         let mut tiny_term = Terminal::new(tiny).expect("tiny terminal");
         tiny_term.draw(|f| render_ui(f, &state)).expect("draw tiny");
+
+        state.active_tab = TuiTab::Endpoints;
+        state.endpoint_modal.open = true;
+        state.endpoint_modal.error = Some("test validation error".to_string());
+        terminal
+            .draw(|f| render_ui(f, &state))
+            .expect("draw new endpoint modal");
     }
 }
