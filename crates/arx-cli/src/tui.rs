@@ -173,6 +173,8 @@ pub struct TuiState {
     pub status_line: String,
     /// Whether the status line represents an error.
     pub status_is_err: bool,
+    /// Animation frame counter for live spinner & signal pulse.
+    pub tick: u64,
 }
 
 impl Default for TuiState {
@@ -197,6 +199,7 @@ impl Default for TuiState {
             status_line: "Press Enter to enter workspace · [1-8] tabs · [r] refresh · [q] quit"
                 .to_string(),
             status_is_err: false,
+            tick: 0,
         }
     }
 }
@@ -325,7 +328,8 @@ async fn run_event_loop(
             .draw(|f| render_ui(f, state))
             .map_err(|e| ArxError::Internal(e.to_string()))?;
 
-        if event::poll(Duration::from_millis(200)).map_err(|e| ArxError::Internal(e.to_string()))? {
+        state.tick = state.tick.wrapping_add(1);
+        if event::poll(Duration::from_millis(120)).map_err(|e| ArxError::Internal(e.to_string()))? {
             match event::read().map_err(|e| ArxError::Internal(e.to_string()))? {
                 Event::Key(key) if key.kind == KeyEventKind::Press => {
                     if state.show_splash {
@@ -915,23 +919,15 @@ fn logo_color(x: f32, y: f32, bg: Rgb) -> Rgb {
 }
 
 fn logo_pixels(cols: usize, rows: usize, bg: Rgb) -> Vec<Vec<Rgb>> {
-    const N: usize = 3;
+    // Sharp center-pixel sampling (zero blur) for crisp terminal edges.
     let (sx, sy) = (LOGO_W / cols as f32, LOGO_H / (rows * 2) as f32);
     (0..rows * 2)
         .map(|py| {
+            let y = LOGO_Y + (py as f32 + 0.5) * sy;
             (0..cols)
                 .map(|px| {
-                    let mut sum = (0u32, 0u32, 0u32);
-                    for i in 0..N {
-                        for j in 0..N {
-                            let x = LOGO_X + (px as f32 + (i as f32 + 0.5) / N as f32) * sx;
-                            let y = LOGO_Y + (py as f32 + (j as f32 + 0.5) / N as f32) * sy;
-                            let c = logo_color(x, y, bg);
-                            sum = (sum.0 + c.0 as u32, sum.1 + c.1 as u32, sum.2 + c.2 as u32);
-                        }
-                    }
-                    let n = (N * N) as u32;
-                    ((sum.0 / n) as u8, (sum.1 / n) as u8, (sum.2 / n) as u8)
+                    let x = LOGO_X + (px as f32 + 0.5) * sx;
+                    logo_color(x, y, bg)
                 })
                 .collect()
         })
@@ -958,20 +954,55 @@ fn logo_lines(cols: usize, rows: usize) -> Vec<Line<'static>> {
         .collect()
 }
 
+fn claude_spinner(tick: u64) -> &'static str {
+    const FRAMES: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+    FRAMES[(tick as usize) % FRAMES.len()]
+}
+
+fn animated_pulse(tick: u64) -> String {
+    let pos = (tick as usize) % 6;
+    let mut s = String::from(" ");
+    for i in 0..6 {
+        if i == pos {
+            s.push('●');
+        } else {
+            s.push('━');
+        }
+    }
+    s.push('▶');
+    s
+}
+
 fn render_splash(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
     let block = Block::default()
         .borders(Borders::ALL)
-        .border_type(ratatui::widgets::BorderType::Double)
+        .border_type(ratatui::widgets::BorderType::Rounded)
         .border_style(Style::default().fg(BURNT_ORANGE))
         .style(Style::default().bg(GRAPHITE_BG).fg(WARM_WHITE))
         .title(Span::styled(
-            " APIResilience-X // Terminal Workspace ",
+            " APIResilience-X v0.1.0 // Terminal Workspace ",
             Style::default()
                 .fg(BURNT_ORANGE)
                 .add_modifier(Modifier::BOLD),
         ));
     let inner = block.inner(area);
     frame.render_widget(block, area);
+
+    let cols_split = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Length(38), Constraint::Min(36)])
+        .split(inner);
+
+    let logo_rows = (inner.height as usize).saturating_sub(2).min(13);
+    let logo_cols = ((logo_rows * 2) * LOGO_W as usize / LOGO_H as usize)
+        .min(cols_split[0].width.saturating_sub(4) as usize)
+        .max(20);
+    let mut left_lines = vec![Line::from("")];
+    left_lines.extend(logo_lines(logo_cols, logo_rows));
+    frame.render_widget(
+        Paragraph::new(left_lines).alignment(ratatui::layout::Alignment::Center),
+        cols_split[0],
+    );
 
     let active_adapters = state
         .adapters
@@ -980,62 +1011,72 @@ fn render_splash(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
         .count();
     let bold = |c: Color| Style::default().fg(c).add_modifier(Modifier::BOLD);
     let muted = Style::default().fg(MUTED_GREY);
+    let spin = claude_spinner(state.tick);
+    let pulse = animated_pulse(state.tick);
 
-    let text = vec![
-        Line::from(""),
-        Line::from(Span::styled(
-            "A P I R E S I L I E N C E - X",
-            bold(WARM_WHITE),
-        )),
-        Line::from(Span::styled(
-            "ADAPTIVE RUNTIME CONTROL PLANE",
-            bold(MUTED_GREY),
-        )),
-        Line::from(Span::styled(
-            "Detecting, Understanding & Recovering from Undocumented API Drift",
-            muted,
-        )),
+    let right_lines = vec![
         Line::from(""),
         Line::from(vec![
-            Span::styled("[Endpoints: ", muted),
+            Span::styled("APIResilience-X ", bold(WARM_WHITE)),
+            Span::styled("v0.1.0", bold(BURNT_ORANGE)),
+        ]),
+        Line::from(Span::styled(
+            "Adaptive Runtime for Undocumented API Drift & Recovery",
+            muted,
+        )),
+        Line::from(vec![
+            Span::styled(format!("{spin} Live Runtime"), bold(BURNT_ORANGE)),
+            Span::styled(pulse, bold(BURNT_ORANGE)),
+        ]),
+        Line::from(""),
+        Line::from(vec![
+            Span::styled("Endpoints: ", muted),
             Span::styled(state.endpoints.len().to_string(), bold(INFO_SKY)),
-            Span::styled("]  [Graph: ", muted),
+            Span::styled("   Graph: ", muted),
             Span::styled(
-                format!("{}N/{}E", state.nodes.len(), state.edges.len()),
+                format!("{}N / {}E", state.nodes.len(), state.edges.len()),
                 bold(INFO_SKY),
             ),
-            Span::styled("]  [Active Adapters: ", muted),
-            Span::styled(active_adapters.to_string(), bold(HEALTHY_GREEN)),
-            Span::styled("]  [Audit: ", muted),
+        ]),
+        Line::from(vec![
+            Span::styled("Adapters:  ", muted),
+            Span::styled(format!("{active_adapters} active"), bold(HEALTHY_GREEN)),
+            Span::styled("   Audit: ", muted),
             if state.audit_chain_ok {
                 Span::styled("VERIFIED", bold(HEALTHY_GREEN))
             } else {
                 Span::styled("BROKEN", bold(CRIT_RED))
             },
-            Span::styled("]", muted),
         ]),
         Line::from(""),
+        Line::from(Span::styled("Quick Commands:", bold(WARM_WHITE))),
         Line::from(Span::styled(
-            "▶ Press [Enter] to launch Control Plane  ·  [q] to exit",
+            "  [Enter] Launch Control Plane   [q] Quit",
+            muted,
+        )),
+        Line::from(Span::styled(
+            "  [1-8]   Switch Views           [o] Observe API",
+            muted,
+        )),
+        Line::from(Span::styled(
+            "  [d]     Drift Diff             [i] Impact Analysis",
+            muted,
+        )),
+        Line::from(""),
+        Line::from(Span::styled(
+            format!("{spin} Press [Enter] to continue..."),
             bold(BURNT_ORANGE),
         )),
     ];
-
-    let free_rows = (inner.height as usize).saturating_sub(text.len() + 1);
-    let cols = (free_rows * 2 * LOGO_W as usize / LOGO_H as usize)
-        .min(inner.width as usize)
-        .min(56);
-    let rows = (cols as f32 * LOGO_H / LOGO_W / 2.0).round() as usize;
-
-    let mut lines = Vec::new();
-    if cols >= 24 {
-        lines.push(Line::from(""));
-        lines.extend(logo_lines(cols, rows));
-    }
-    lines.extend(text);
     frame.render_widget(
-        Paragraph::new(lines).alignment(ratatui::layout::Alignment::Center),
-        inner,
+        Paragraph::new(right_lines)
+            .block(
+                Block::default()
+                    .borders(Borders::LEFT)
+                    .border_style(Style::default().fg(Color::Rgb(63, 67, 78))),
+            )
+            .wrap(Wrap { trim: false }),
+        cols_split[1],
     );
 }
 
