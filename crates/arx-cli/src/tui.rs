@@ -1098,9 +1098,15 @@ fn render_header(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
             Style::default().fg(CRIT_RED).add_modifier(Modifier::BOLD),
         )
     };
+    let spin = claude_spinner(state.tick);
+    let pulse_dot = if state.tick.is_multiple_of(4) {
+        "◉"
+    } else {
+        "●"
+    };
     let line = Line::from(vec![
         Span::styled(
-            " ◉━╲▶ ",
+            format!(" {spin} "),
             Style::default()
                 .fg(BURNT_ORANGE)
                 .add_modifier(Modifier::BOLD),
@@ -1116,6 +1122,10 @@ fn render_header(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
         ),
         Span::styled("  │  ", Style::default().fg(MUTED_GREY)),
         audit_span,
+        Span::styled(
+            format!("  │  {pulse_dot} LIVE"),
+            Style::default().fg(BURNT_ORANGE),
+        ),
     ]);
     frame.render_widget(
         Paragraph::new(line).block(panel_block("Control Plane")),
@@ -1199,15 +1209,30 @@ fn render_overview(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
             ),
         ]),
         Line::from(""),
-        Line::from(vec![
-            Span::styled("[1.Observe]", Style::default().fg(INFO_SKY)),
-            Span::styled("─▶", Style::default().fg(BURNT_ORANGE)),
-            Span::styled("[2.Drift]", Style::default().fg(WARN_YELLOW)),
-            Span::styled("─▶", Style::default().fg(BURNT_ORANGE)),
-            Span::styled("[3.Impact]", Style::default().fg(BURNT_ORANGE)),
-            Span::styled("─▶", Style::default().fg(BURNT_ORANGE)),
-            Span::styled("[4.Recover]", Style::default().fg(HEALTHY_GREEN)),
-        ]),
+        Line::from({
+            let active_stage = (state.tick / 3) % 4;
+            let arrow = |idx: u64| {
+                if active_stage == idx {
+                    Span::styled(
+                        "─●▶",
+                        Style::default()
+                            .fg(BURNT_ORANGE)
+                            .add_modifier(Modifier::BOLD),
+                    )
+                } else {
+                    Span::styled("──▶", Style::default().fg(MUTED_GREY))
+                }
+            };
+            vec![
+                Span::styled("[1.Observe]", Style::default().fg(INFO_SKY)),
+                arrow(0),
+                Span::styled("[2.Drift]", Style::default().fg(WARN_YELLOW)),
+                arrow(1),
+                Span::styled("[3.Impact]", Style::default().fg(BURNT_ORANGE)),
+                arrow(2),
+                Span::styled("[4.Recover]", Style::default().fg(HEALTHY_GREEN)),
+            ]
+        }),
     ];
     frame.render_widget(
         Paragraph::new(kpis)
@@ -1672,9 +1697,11 @@ fn render_adapters(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
             Style::default().fg(MUTED_GREY)
         }
     };
+    let spin = claude_spinner(state.tick);
     let stepper = Line::from(vec![
+        Span::styled(format!("  {spin} "), Style::default().fg(BURNT_ORANGE)),
         Span::styled(
-            "  [1.Propose]",
+            "[1.Propose]",
             step_style(matches!(current_lc, Some(AdapterLifecycleState::Proposed))),
         ),
         Span::styled("─▶", Style::default().fg(MUTED_GREY)),
@@ -1850,8 +1877,12 @@ fn render_footer(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
     } else {
         HEALTHY_GREEN
     };
+    let spin = claude_spinner(state.tick);
     let line = Line::from(vec![
-        Span::styled(" Status: ", Style::default().fg(MUTED_GREY)),
+        Span::styled(
+            format!(" {spin} Status: "),
+            Style::default().fg(BURNT_ORANGE),
+        ),
         Span::styled(state.status_line.clone(), Style::default().fg(color)),
     ]);
     frame.render_widget(Paragraph::new(line).block(panel_block("Command Bar")), area);
