@@ -796,185 +796,247 @@ fn panel_block(title: &str) -> Block<'_> {
         .style(Style::default().bg(SURFACE_BG).fg(WARM_WHITE))
 }
 
+type Rgb = (u8, u8, u8);
+
+const LOGO_X: f32 = 16.0;
+const LOGO_Y: f32 = 16.0;
+const LOGO_W: f32 = 448.0;
+const LOGO_H: f32 = 378.0;
+
+fn in_poly(x: f32, y: f32, p: &[(f32, f32)]) -> bool {
+    let mut inside = false;
+    let mut j = p.len() - 1;
+    for i in 0..p.len() {
+        let ((xi, yi), (xj, yj)) = (p[i], p[j]);
+        if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+fn near_line(x: f32, y: f32, a: (f32, f32), b: (f32, f32), width: f32) -> bool {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let t = (((x - a.0) * dx + (y - a.1) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+    (x - a.0 - t * dx).hypot(y - a.1 - t * dy) <= width / 2.0
+}
+
+fn logo_color(x: f32, y: f32, bg: Rgb) -> Rgb {
+    const DARK: Rgb = (66, 68, 82);
+    const ORANGE: Rgb = (250, 114, 34);
+    const SHADE: Rgb = (170, 82, 32);
+    const CREAM: Rgb = (244, 232, 220);
+    const CORE: Rgb = (24, 25, 28);
+    const HUB: (f32, f32) = (248.0, 205.0);
+
+    let mut c = bg;
+    if in_poly(
+        x,
+        y,
+        &[
+            (130.0, 18.0),
+            (192.0, 18.0),
+            (328.0, 205.0),
+            (192.0, 392.0),
+            (130.0, 392.0),
+            (266.0, 205.0),
+        ],
+    ) {
+        c = DARK;
+    }
+    if in_poly(
+        x,
+        y,
+        &[
+            (355.0, 19.0),
+            (449.0, 19.0),
+            (320.0, 205.0),
+            (449.0, 391.0),
+            (355.0, 391.0),
+            (240.0, 205.0),
+        ],
+    ) {
+        c = ORANGE;
+    }
+    if in_poly(
+        x,
+        y,
+        &[
+            (380.0, 65.0),
+            (413.0, 65.0),
+            (316.0, 205.0),
+            (413.0, 345.0),
+            (380.0, 345.0),
+            (290.0, 205.0),
+        ],
+    ) {
+        c = SHADE;
+    }
+    if near_line(x, y, (67.0, 205.0), HUB, 20.0) {
+        c = ORANGE;
+    }
+    if near_line(x, y, (108.0, 65.0), HUB, 19.0)
+        || near_line(x, y, (108.0, 345.0), HUB, 19.0)
+        || near_line(x, y, HUB, (392.0, 205.0), 19.0)
+    {
+        c = CREAM;
+    }
+    if in_poly(
+        x,
+        y,
+        &[
+            (370.0, 172.0),
+            (395.0, 147.0),
+            (462.0, 205.0),
+            (395.0, 263.0),
+            (370.0, 238.0),
+            (404.0, 205.0),
+        ],
+    ) {
+        c = ORANGE;
+    }
+    for (cx, cy, r) in [
+        (108.0_f32, 65.0_f32, 49.0_f32),
+        (67.0, 205.0, 49.0),
+        (108.0, 345.0, 49.0),
+        (248.0, 205.0, 54.0),
+    ] {
+        let d = (x - cx).hypot(y - cy);
+        if d <= r * 0.42 {
+            c = ORANGE;
+        } else if d <= r * 0.68 {
+            c = CORE;
+        } else if d <= r {
+            c = CREAM;
+        }
+    }
+    c
+}
+
+fn logo_pixels(cols: usize, rows: usize, bg: Rgb) -> Vec<Vec<Rgb>> {
+    const N: usize = 3;
+    let (sx, sy) = (LOGO_W / cols as f32, LOGO_H / (rows * 2) as f32);
+    (0..rows * 2)
+        .map(|py| {
+            (0..cols)
+                .map(|px| {
+                    let mut sum = (0u32, 0u32, 0u32);
+                    for i in 0..N {
+                        for j in 0..N {
+                            let x = LOGO_X + (px as f32 + (i as f32 + 0.5) / N as f32) * sx;
+                            let y = LOGO_Y + (py as f32 + (j as f32 + 0.5) / N as f32) * sy;
+                            let c = logo_color(x, y, bg);
+                            sum = (sum.0 + c.0 as u32, sum.1 + c.1 as u32, sum.2 + c.2 as u32);
+                        }
+                    }
+                    let n = (N * N) as u32;
+                    ((sum.0 / n) as u8, (sum.1 / n) as u8, (sum.2 / n) as u8)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn logo_lines(cols: usize, rows: usize) -> Vec<Line<'static>> {
+    let px = logo_pixels(cols, rows, (24, 25, 28));
+    let rgb = |c: Rgb| Color::Rgb(c.0, c.1, c.2);
+    px.as_chunks::<2>()
+        .0
+        .iter()
+        .map(|[top_row, bot_row]| {
+            Line::from(
+                top_row
+                    .iter()
+                    .zip(bot_row)
+                    .map(|(&top, &bot)| {
+                        Span::styled("▀", Style::default().fg(rgb(top)).bg(rgb(bot)))
+                    })
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .collect()
+}
+
 fn render_splash(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(ratatui::widgets::BorderType::Double)
+        .border_style(Style::default().fg(BURNT_ORANGE))
+        .style(Style::default().bg(GRAPHITE_BG).fg(WARM_WHITE))
+        .title(Span::styled(
+            " APIResilience-X // Terminal Workspace ",
+            Style::default()
+                .fg(BURNT_ORANGE)
+                .add_modifier(Modifier::BOLD),
+        ));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+
     let active_adapters = state
         .adapters
         .iter()
         .filter(|a| a.lifecycle_state == AdapterLifecycleState::Active)
         .count();
-    let lines = vec![
-        Line::from(""),
-        Line::from(vec![Span::styled(
-            "    ╭───╮",
-            Style::default().fg(WARM_WHITE),
-        )]),
-        Line::from(vec![
-            Span::styled("    │ ", Style::default().fg(WARM_WHITE)),
-            Span::styled(
-                "◉",
-                Style::default()
-                    .fg(BURNT_ORANGE)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(" │━━╲       ", Style::default().fg(WARM_WHITE)),
-            Span::styled(
-                "╱━━━▶",
-                Style::default()
-                    .fg(BURNT_ORANGE)
-                    .add_modifier(Modifier::BOLD),
-            ),
-        ]),
-        Line::from(vec![
-            Span::styled("    ╰───╯   ╲     ", Style::default().fg(WARM_WHITE)),
-            Span::styled(
-                "╱",
-                Style::default()
-                    .fg(BURNT_ORANGE)
-                    .add_modifier(Modifier::BOLD),
-            ),
-        ]),
-        Line::from(vec![
-            Span::styled("    ╭───╮   ", Style::default().fg(WARM_WHITE)),
-            Span::styled(
-                "╭───╮",
-                Style::default()
-                    .fg(BURNT_ORANGE)
-                    .add_modifier(Modifier::BOLD),
-            ),
-        ]),
-        Line::from(vec![
-            Span::styled("    │ ", Style::default().fg(WARM_WHITE)),
-            Span::styled(
-                "◉",
-                Style::default()
-                    .fg(BURNT_ORANGE)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(" │━━━", Style::default().fg(WARM_WHITE)),
-            Span::styled(
-                "│ ◉ │",
-                Style::default()
-                    .fg(BURNT_ORANGE)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(
-                "━━━━━━▶",
-                Style::default()
-                    .fg(BURNT_ORANGE)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(
-                "   A P I R E S I L I E N C E - X",
-                Style::default().fg(WARM_WHITE).add_modifier(Modifier::BOLD),
-            ),
-        ]),
-        Line::from(vec![
-            Span::styled("    ╰───╯   ", Style::default().fg(WARM_WHITE)),
-            Span::styled(
-                "╰───╯",
-                Style::default()
-                    .fg(BURNT_ORANGE)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(
-                "          ADAPTIVE RUNTIME CONTROL PLANE",
-                Style::default().fg(MUTED_GREY).add_modifier(Modifier::BOLD),
-            ),
-        ]),
-        Line::from(vec![
-            Span::styled("    ╭───╮   ╱     ", Style::default().fg(WARM_WHITE)),
-            Span::styled(
-                "╲",
-                Style::default()
-                    .fg(BURNT_ORANGE)
-                    .add_modifier(Modifier::BOLD),
-            ),
-        ]),
-        Line::from(vec![
-            Span::styled("    │ ", Style::default().fg(WARM_WHITE)),
-            Span::styled(
-                "◉",
-                Style::default()
-                    .fg(BURNT_ORANGE)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(" │━━╱       ", Style::default().fg(WARM_WHITE)),
-            Span::styled(
-                "╲━━━▶",
-                Style::default()
-                    .fg(BURNT_ORANGE)
-                    .add_modifier(Modifier::BOLD),
-            ),
-        ]),
-        Line::from(vec![Span::styled(
-            "    ╰───╯",
-            Style::default().fg(WARM_WHITE),
-        )]),
+    let bold = |c: Color| Style::default().fg(c).add_modifier(Modifier::BOLD);
+    let muted = Style::default().fg(MUTED_GREY);
+
+    let text = vec![
         Line::from(""),
         Line::from(Span::styled(
-            "    Detecting, Understanding & Recovering from Undocumented API Drift",
-            Style::default().fg(MUTED_GREY),
+            "A P I R E S I L I E N C E - X",
+            bold(WARM_WHITE),
+        )),
+        Line::from(Span::styled(
+            "ADAPTIVE RUNTIME CONTROL PLANE",
+            bold(MUTED_GREY),
+        )),
+        Line::from(Span::styled(
+            "Detecting, Understanding & Recovering from Undocumented API Drift",
+            muted,
         )),
         Line::from(""),
         Line::from(vec![
-            Span::styled("    [Endpoints: ", Style::default().fg(MUTED_GREY)),
-            Span::styled(
-                state.endpoints.len().to_string(),
-                Style::default().fg(INFO_SKY).add_modifier(Modifier::BOLD),
-            ),
-            Span::styled("]  [Graph: ", Style::default().fg(MUTED_GREY)),
+            Span::styled("[Endpoints: ", muted),
+            Span::styled(state.endpoints.len().to_string(), bold(INFO_SKY)),
+            Span::styled("]  [Graph: ", muted),
             Span::styled(
                 format!("{}N/{}E", state.nodes.len(), state.edges.len()),
-                Style::default().fg(INFO_SKY).add_modifier(Modifier::BOLD),
+                bold(INFO_SKY),
             ),
-            Span::styled("]  [Active Adapters: ", Style::default().fg(MUTED_GREY)),
-            Span::styled(
-                active_adapters.to_string(),
-                Style::default()
-                    .fg(HEALTHY_GREEN)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled("]  [Audit: ", Style::default().fg(MUTED_GREY)),
-            Span::styled(
-                if state.audit_chain_ok {
-                    "VERIFIED"
-                } else {
-                    "BROKEN"
-                },
-                Style::default()
-                    .fg(if state.audit_chain_ok {
-                        HEALTHY_GREEN
-                    } else {
-                        CRIT_RED
-                    })
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled("]", Style::default().fg(MUTED_GREY)),
+            Span::styled("]  [Active Adapters: ", muted),
+            Span::styled(active_adapters.to_string(), bold(HEALTHY_GREEN)),
+            Span::styled("]  [Audit: ", muted),
+            if state.audit_chain_ok {
+                Span::styled("VERIFIED", bold(HEALTHY_GREEN))
+            } else {
+                Span::styled("BROKEN", bold(CRIT_RED))
+            },
+            Span::styled("]", muted),
         ]),
         Line::from(""),
         Line::from(Span::styled(
-            "    ▶ Press [Enter] to launch Control Plane  ·  [q] to exit",
-            Style::default()
-                .fg(BURNT_ORANGE)
-                .add_modifier(Modifier::BOLD),
+            "▶ Press [Enter] to launch Control Plane  ·  [q] to exit",
+            bold(BURNT_ORANGE),
         )),
     ];
-    let splash = Paragraph::new(lines)
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_type(ratatui::widgets::BorderType::Double)
-                .border_style(Style::default().fg(BURNT_ORANGE))
-                .style(Style::default().bg(GRAPHITE_BG).fg(WARM_WHITE))
-                .title(Span::styled(
-                    " APIResilience-X // Terminal Workspace ",
-                    Style::default()
-                        .fg(BURNT_ORANGE)
-                        .add_modifier(Modifier::BOLD),
-                )),
-        )
-        .wrap(Wrap { trim: false });
-    frame.render_widget(splash, area);
+
+    let free_rows = (inner.height as usize).saturating_sub(text.len() + 1);
+    let cols = (free_rows * 2 * LOGO_W as usize / LOGO_H as usize)
+        .min(inner.width as usize)
+        .min(56);
+    let rows = (cols as f32 * LOGO_H / LOGO_W / 2.0).round() as usize;
+
+    let mut lines = Vec::new();
+    if cols >= 24 {
+        lines.push(Line::from(""));
+        lines.extend(logo_lines(cols, rows));
+    }
+    lines.extend(text);
+    frame.render_widget(
+        Paragraph::new(lines).alignment(ratatui::layout::Alignment::Center),
+        inner,
+    );
 }
 
 fn render_header(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
