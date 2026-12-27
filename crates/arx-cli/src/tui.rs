@@ -796,6 +796,7 @@ fn panel_block(title: &str) -> Block<'_> {
             Style::default().fg(WARM_WHITE).add_modifier(Modifier::BOLD),
         ))
         .borders(Borders::ALL)
+        .border_type(ratatui::widgets::BorderType::Rounded)
         .border_style(Style::default().fg(Color::Rgb(63, 67, 78)))
         .style(Style::default().bg(SURFACE_BG).fg(WARM_WHITE))
 }
@@ -1241,14 +1242,32 @@ fn render_overview(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
         cols[0],
     );
 
+    let wave_frames = ["▁▂▃▂", "▂▃▅▃", "▃▅▆▅", "▂▃▅▃"];
+    let wave = wave_frames[(state.tick as usize) % wave_frames.len()];
     let rows: Vec<Row<'_>> = state
         .sims
         .iter()
         .map(|s| {
-            let status_style = if s.online {
-                Style::default().fg(HEALTHY_GREEN)
+            let drifted = s.online && s.scenario != "baseline";
+            let (status_txt, status_style) = if !s.online {
+                ("✕ OFFLINE".to_string(), Style::default().fg(CRIT_RED))
+            } else if drifted {
+                let icon = if state.tick.is_multiple_of(3) {
+                    "▲"
+                } else {
+                    "△"
+                };
+                (
+                    format!("{icon} DRIFTED"),
+                    Style::default()
+                        .fg(WARN_YELLOW)
+                        .add_modifier(Modifier::BOLD),
+                )
             } else {
-                Style::default().fg(CRIT_RED)
+                (
+                    format!("● ONLINE {wave}"),
+                    Style::default().fg(HEALTHY_GREEN),
+                )
             };
             let scen_style = if s.scenario == "baseline" {
                 Style::default().fg(MUTED_GREY)
@@ -1259,7 +1278,7 @@ fn render_overview(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
             };
             Row::new(vec![
                 Cell::from(s.label.clone()),
-                Cell::from(if s.online { "ONLINE" } else { "OFFLINE" }).style(status_style),
+                Cell::from(status_txt).style(status_style),
                 Cell::from(s.scenario.clone()).style(scen_style),
             ])
         })
@@ -1267,9 +1286,9 @@ fn render_overview(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
     let table = Table::new(
         rows,
         [
-            Constraint::Percentage(36),
-            Constraint::Percentage(20),
-            Constraint::Percentage(44),
+            Constraint::Percentage(34),
+            Constraint::Percentage(28),
+            Constraint::Percentage(38),
         ],
     )
     .header(
@@ -1877,12 +1896,8 @@ fn render_footer(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
     } else {
         HEALTHY_GREEN
     };
-    let spin = claude_spinner(state.tick);
     let line = Line::from(vec![
-        Span::styled(
-            format!(" {spin} Status: "),
-            Style::default().fg(BURNT_ORANGE),
-        ),
+        Span::styled(" › ", Style::default().fg(BURNT_ORANGE)),
         Span::styled(state.status_line.clone(), Style::default().fg(color)),
     ]);
     frame.render_widget(Paragraph::new(line).block(panel_block("Command Bar")), area);
