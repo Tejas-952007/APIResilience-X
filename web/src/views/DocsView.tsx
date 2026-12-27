@@ -110,13 +110,13 @@ export function DocsView({ onNavigate }: DocsViewProps) {
         </div>
         <div className="row">
           <a
-            href="https://tejas-952007.github.io/APIResilience-X/"
+            href="https://github.com/Tejas-952007/APIResilience-X"
             target="_blank"
             rel="noopener noreferrer"
             className="badge info"
             style={{ padding: "8px 12px", textDecoration: "none" }}
           >
-            Explore Full Technical Documentation &rarr;
+            View Source &amp; Docs on GitHub &rarr;
           </a>
           {chapter.targetView && chapter.targetLabel && (
             <button
