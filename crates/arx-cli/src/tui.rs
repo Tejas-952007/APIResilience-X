@@ -797,62 +797,169 @@ fn panel_block(title: &str) -> Block<'_> {
 }
 
 fn render_splash(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
+    let active_adapters = state
+        .adapters
+        .iter()
+        .filter(|a| a.lifecycle_state == AdapterLifecycleState::Active)
+        .count();
     let lines = vec![
         Line::from(""),
-        Line::from(Span::styled(
-            "   (o)---\\      /===>",
-            Style::default()
-                .fg(BURNT_ORANGE)
-                .add_modifier(Modifier::BOLD),
-        )),
-        Line::from(Span::styled(
-            "   (o)----(o)===>   APIResilience-X",
-            Style::default().fg(WARM_WHITE).add_modifier(Modifier::BOLD),
-        )),
-        Line::from(Span::styled(
-            "   (o)---/      \\===>",
-            Style::default()
-                .fg(BURNT_ORANGE)
-                .add_modifier(Modifier::BOLD),
-        )),
+        Line::from(vec![
+            Span::styled("    ╭───╮", Style::default().fg(WARM_WHITE)),
+            Span::styled("         ╱██████╗", Style::default().fg(BURNT_ORANGE)),
+        ]),
+        Line::from(vec![
+            Span::styled("    │ ", Style::default().fg(WARM_WHITE)),
+            Span::styled(
+                "◉",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(" │━━━━╲   ╱██████╔╝", Style::default().fg(WARM_WHITE)),
+        ]),
+        Line::from(vec![
+            Span::styled("    ╰───╯     ╲ ╱", Style::default().fg(WARM_WHITE)),
+            Span::styled("█████╔╝", Style::default().fg(BURNT_ORANGE)),
+            Span::styled(
+                "    A P I R E S I L I E N C E - X",
+                Style::default().fg(WARM_WHITE).add_modifier(Modifier::BOLD),
+            ),
+        ]),
+        Line::from(vec![
+            Span::styled("    ╭───╮    ", Style::default().fg(WARM_WHITE)),
+            Span::styled(
+                "╭───╮",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled("      ", Style::default()),
+            Span::styled(
+                "━━━▶",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                "  ADAPTIVE RUNTIME CONTROL PLANE",
+                Style::default().fg(MUTED_GREY).add_modifier(Modifier::BOLD),
+            ),
+        ]),
+        Line::from(vec![
+            Span::styled("    │ ", Style::default().fg(WARM_WHITE)),
+            Span::styled(
+                "◉",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(" │━━━━│ ", Style::default().fg(WARM_WHITE)),
+            Span::styled(
+                "◉",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                " │━━━━▶",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
+        ]),
+        Line::from(vec![
+            Span::styled("    ╰───╯    ", Style::default().fg(WARM_WHITE)),
+            Span::styled(
+                "╰───╯",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled("  ╲", Style::default().fg(WARM_WHITE)),
+            Span::styled("█████╗", Style::default().fg(BURNT_ORANGE)),
+        ]),
+        Line::from(vec![
+            Span::styled("    ╭───╮     ╱ ╲", Style::default().fg(WARM_WHITE)),
+            Span::styled("██████╗", Style::default().fg(BURNT_ORANGE)),
+        ]),
+        Line::from(vec![
+            Span::styled("    │ ", Style::default().fg(WARM_WHITE)),
+            Span::styled(
+                "◉",
+                Style::default()
+                    .fg(BURNT_ORANGE)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(" │━━━━╱   ╲███████╗", Style::default().fg(WARM_WHITE)),
+        ]),
+        Line::from(vec![
+            Span::styled("    ╰───╯", Style::default().fg(WARM_WHITE)),
+            Span::styled("         ╚══════╝", Style::default().fg(BURNT_ORANGE)),
+        ]),
         Line::from(""),
         Line::from(Span::styled(
-            "  Adaptive Runtime for Undocumented API Drift, Impact & Verified Recovery",
+            "    Detecting, Understanding & Recovering from Undocumented API Drift",
             Style::default().fg(MUTED_GREY),
         )),
         Line::from(""),
         Line::from(vec![
-            Span::styled("  Endpoints: ", Style::default().fg(MUTED_GREY)),
+            Span::styled("    [Endpoints: ", Style::default().fg(MUTED_GREY)),
             Span::styled(
                 state.endpoints.len().to_string(),
-                Style::default().fg(INFO_SKY),
+                Style::default().fg(INFO_SKY).add_modifier(Modifier::BOLD),
             ),
-            Span::styled("   Graph Nodes: ", Style::default().fg(MUTED_GREY)),
-            Span::styled(state.nodes.len().to_string(), Style::default().fg(INFO_SKY)),
-            Span::styled("   Audit Chain: ", Style::default().fg(MUTED_GREY)),
+            Span::styled("]  [Graph: ", Style::default().fg(MUTED_GREY)),
+            Span::styled(
+                format!("{}N/{}E", state.nodes.len(), state.edges.len()),
+                Style::default().fg(INFO_SKY).add_modifier(Modifier::BOLD),
+            ),
+            Span::styled("]  [Active Adapters: ", Style::default().fg(MUTED_GREY)),
+            Span::styled(
+                active_adapters.to_string(),
+                Style::default()
+                    .fg(HEALTHY_GREEN)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled("]  [Audit: ", Style::default().fg(MUTED_GREY)),
             Span::styled(
                 if state.audit_chain_ok {
                     "VERIFIED"
                 } else {
                     "BROKEN"
                 },
-                Style::default().fg(if state.audit_chain_ok {
-                    HEALTHY_GREEN
-                } else {
-                    CRIT_RED
-                }),
+                Style::default()
+                    .fg(if state.audit_chain_ok {
+                        HEALTHY_GREEN
+                    } else {
+                        CRIT_RED
+                    })
+                    .add_modifier(Modifier::BOLD),
             ),
+            Span::styled("]", Style::default().fg(MUTED_GREY)),
         ]),
         Line::from(""),
         Line::from(Span::styled(
-            "  Press [Enter] or any key to open the Control Plane · [q] to exit",
+            "    ▶ Press [Enter] to launch Control Plane  ·  [q] to exit",
             Style::default()
                 .fg(BURNT_ORANGE)
                 .add_modifier(Modifier::BOLD),
         )),
     ];
     let splash = Paragraph::new(lines)
-        .block(panel_block("APIResilience-X Terminal Workspace"))
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_type(ratatui::widgets::BorderType::Double)
+                .border_style(Style::default().fg(BURNT_ORANGE))
+                .style(Style::default().bg(GRAPHITE_BG).fg(WARM_WHITE))
+                .title(Span::styled(
+                    " APIResilience-X // Terminal Workspace ",
+                    Style::default()
+                        .fg(BURNT_ORANGE)
+                        .add_modifier(Modifier::BOLD),
+                )),
+        )
         .wrap(Wrap { trim: false });
     frame.render_widget(splash, area);
 }
@@ -864,30 +971,34 @@ fn render_header(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
         .unwrap_or_else(|| "none".to_string());
     let audit_span = if state.audit_chain_ok {
         Span::styled(
-            "AUDIT OK",
+            "● AUDIT OK",
             Style::default()
                 .fg(HEALTHY_GREEN)
                 .add_modifier(Modifier::BOLD),
         )
     } else {
         Span::styled(
-            "AUDIT BROKEN",
+            "● AUDIT BROKEN",
             Style::default().fg(CRIT_RED).add_modifier(Modifier::BOLD),
         )
     };
     let line = Line::from(vec![
         Span::styled(
-            " APIResilience-X ",
+            " ◉━╲▶ ",
             Style::default()
                 .fg(BURNT_ORANGE)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::styled(" | Endpoint: ", Style::default().fg(MUTED_GREY)),
         Span::styled(
-            ep_label,
+            "APIResilience-X",
             Style::default().fg(WARM_WHITE).add_modifier(Modifier::BOLD),
         ),
-        Span::styled(" | ", Style::default().fg(MUTED_GREY)),
+        Span::styled("  │  Endpoint: ", Style::default().fg(MUTED_GREY)),
+        Span::styled(
+            ep_label,
+            Style::default().fg(INFO_SKY).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled("  │  ", Style::default().fg(MUTED_GREY)),
         audit_span,
     ]);
     frame.render_widget(
@@ -1223,10 +1334,55 @@ fn render_drift(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
 }
 
 fn render_dependencies(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
+    let vsplit = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([Constraint::Length(7), Constraint::Min(6)])
+        .split(area);
+
+    let flow_lines: Vec<Line<'_>> = if state.edges.is_empty() {
+        vec![Line::from(Span::styled(
+            "  No directed dependency edges registered yet.",
+            Style::default().fg(MUTED_GREY),
+        ))]
+    } else {
+        state
+            .edges
+            .iter()
+            .take(5)
+            .map(|e| {
+                let ptr = e.field_pointer.as_deref().unwrap_or("*");
+                Line::from(vec![
+                    Span::styled("  [", Style::default().fg(MUTED_GREY)),
+                    Span::styled(
+                        e.from_node_id.clone(),
+                        Style::default().fg(INFO_SKY).add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled("] ──(", Style::default().fg(MUTED_GREY)),
+                    Span::styled(
+                        format!("{:?} {ptr}", e.relation),
+                        Style::default().fg(BURNT_ORANGE),
+                    ),
+                    Span::styled(")──▶ [", Style::default().fg(MUTED_GREY)),
+                    Span::styled(
+                        e.to_node_id.clone(),
+                        Style::default()
+                            .fg(HEALTHY_GREEN)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled("]", Style::default().fg(MUTED_GREY)),
+                ])
+            })
+            .collect()
+    };
+    frame.render_widget(
+        Paragraph::new(flow_lines).block(panel_block("Directed Topology Map")),
+        vsplit[0],
+    );
+
     let cols = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(46), Constraint::Percentage(54)])
-        .split(area);
+        .split(vsplit[1]);
 
     let node_rows: Vec<Row<'_>> = state
         .nodes
@@ -1380,8 +1536,59 @@ fn render_impact(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
 fn render_adapters(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
     let rows_split = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
+        .constraints([
+            Constraint::Length(3),
+            Constraint::Percentage(55),
+            Constraint::Percentage(35),
+        ])
         .split(area);
+
+    let current_lc = state
+        .adapters
+        .get(state.selected_adapter_idx)
+        .map(|a| a.lifecycle_state);
+    let step_style = |active: bool| {
+        if active {
+            Style::default()
+                .fg(BURNT_ORANGE)
+                .add_modifier(Modifier::BOLD)
+        } else {
+            Style::default().fg(MUTED_GREY)
+        }
+    };
+    let stepper = Line::from(vec![
+        Span::styled(
+            "  [1.Propose]",
+            step_style(matches!(current_lc, Some(AdapterLifecycleState::Proposed))),
+        ),
+        Span::styled("─▶", Style::default().fg(MUTED_GREY)),
+        Span::styled(
+            "[2.Validate]",
+            step_style(matches!(current_lc, Some(AdapterLifecycleState::Validated))),
+        ),
+        Span::styled("─▶", Style::default().fg(MUTED_GREY)),
+        Span::styled(
+            "[3.Awaiting]",
+            step_style(matches!(
+                current_lc,
+                Some(AdapterLifecycleState::AwaitingApproval)
+            )),
+        ),
+        Span::styled("─▶", Style::default().fg(MUTED_GREY)),
+        Span::styled(
+            "[4.Approve]",
+            step_style(matches!(current_lc, Some(AdapterLifecycleState::Approved))),
+        ),
+        Span::styled("─▶", Style::default().fg(MUTED_GREY)),
+        Span::styled(
+            "[5.Active]",
+            step_style(matches!(current_lc, Some(AdapterLifecycleState::Active))),
+        ),
+    ]);
+    frame.render_widget(
+        Paragraph::new(stepper).block(panel_block("6-Stage Recovery Pipeline")),
+        rows_split[0],
+    );
 
     let adp_rows: Vec<Row<'_>> = state
         .adapters
@@ -1420,7 +1627,7 @@ fn render_adapters(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
     .block(panel_block(
         "Adapters ([p] Propose · [v] Validate · [y] Apply)",
     ));
-    frame.render_widget(adp_table, rows_split[0]);
+    frame.render_widget(adp_table, rows_split[1]);
 
     let preview = state
         .recovery_preview
@@ -1430,7 +1637,7 @@ fn render_adapters(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
         Paragraph::new(preview)
             .block(panel_block("Recovery Verification Preview"))
             .wrap(Wrap { trim: false }),
-        rows_split[1],
+        rows_split[2],
     );
 }
 
