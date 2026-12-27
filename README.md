@@ -1,43 +1,69 @@
 # APIResilience-X (`arx`)
 
-Autonomous API drift detection, semantic compatibility assessment, dependency impact scoring, and safe adapter recovery — built in native Rust.
+> **An Adaptive Runtime for Detecting, Understanding, and Recovering from Undocumented API Changes**  
+> Built for **HackWave 3.0 — Problem Statement 3 (*The Internet After the API*)**
 
-## Status
+- **Live Deployed App (Render):** https://apiresilience-x.onrender.com
+- **104s End-to-End Demo Video:** [demo/apiresilience-x-demo.mp4](demo/apiresilience-x-demo.mp4)
+- **Hackathon Presentation:** [APIResilience-X_Final.pptx](APIResilience-X_Final.pptx)
 
-- **Phase 0 (Architecture, Algorithm, Security, QA & Skill Audit):** Complete — see [docs/PROJECT_SPECIFICATION.md](docs/PROJECT_SPECIFICATION.md).
-- **Phase 1 (Rust Workspace Foundation):** Implemented — 6-crate Cargo workspace (`arx-core`, `arx-probe`, `arx-drift`, `arx-adapter`, `arx-store`, `arx-cli`), SQLite WAL migrations, hash-chained JSONL audit log, Axum `/healthz` & `/readyz` server, and unit/integration tests.
+---
 
-## Workspace Crates
+## What It Does
+
+1. **SSRF-Safe Live Probing (`arx-probe`):** Executes real HTTP/JSON observations while blocking private IPv4/IPv6/NAT64/link-local targets, DNS rebinding, redirect loops, >10 MB payloads, and JSON nesting > 64 levels, while scrubbing secrets.
+2. **Behavioural Fingerprinting & Drift Detection (`arx-drift`):** Learns statistical baselines (`ShapeTrie` `[*]` folding, nearest-rank quantiles, MAD, Shannon-entropy ephemeral-ID tagging) and detects structural, semantic, and operational (`429` / `503`) drift.
+3. **Dependency Impact & Blast Radius (`arx-drift` + `arx-store`):** Maps affected downstream workflows across a persistent dependency graph using segment-aware RFC 6901 matching and immutable `ImpactRunSnapshot` records.
+4. **Safe Pure-Data Recovery (`arx-adapter`):** Synthesizes deterministic `TransformOp` AST adapters (`RenameField`, `CopyField`, `SetDefault`) sealed with canonical `artifact_sha256`, enforces 7 unsafe-repair rejection gates, validates against Consumer JSON Schema, and requires explicit human approval.
+5. **Tamper-Evident Audit Outbox (`arx-store`):** Persists state in SQLite WAL (`V1–V8`, `18` tables) with an atomic `audit_outbox` and cross-process `AuditFileLock` flushing idempotently to `audit/arx-audit.jsonl`.
+
+---
+
+## Six-Crate Acyclic Workspace (`unsafe_code = "forbid"`)
 
 | Crate | Responsibility |
 | :--- | :--- |
-| `arx-core` | Shared domain types, error taxonomy, config validation, secret redaction, and port traits |
-| `arx-probe` | Bounded HTTP/TLS transport (`reqwest` + `rustls`), SSRF URL/IP validation, and timeout/size guards |
-| `arx-drift` | Draft 2020-12 JSON Schema validation and drift/impact analysis boundaries |
-| `arx-adapter` | Pure-data `TransformOp` AST validation and sandbox boundary (execution disabled in Phase 1) |
-| `arx-store` | `rusqlite` SQLite WAL persistence, idempotent migrations, and SHA-256 hash-chained JSONL audit log |
-| `arx-cli` | `arx` CLI (`migrate`, `health`, `serve`), structured `tracing` logs, and Axum health server |
+| `arx-core` | Shared domain DTOs, error taxonomy, JSON depth guard (`64`), secret redaction, and port traits |
+| `arx-probe` | `BoundedHttpClient` & `ApiObserver` (SSRF guard, `rustls`, bounded streaming, redaction) |
+| `arx-drift` | `FingerprintBuilder`, `BehaviouralDriftEngine`, `ImpactAnalysisEngine`, JSON Schema validation |
+| `arx-adapter` | `AdapterSynthesizer`, `RestrictedTransformInterpreter`, SHA-256 verification, `RegressionEngine` |
+| `arx-store` | `SqliteStore` (WAL, `BEGIN IMMEDIATE` migrations `V1–V8`), `JsonlAuditSink`, `AuditOutbox` |
+| `arx-cli` | 13-command `arx` CLI, Axum Control Plane (`:8080`), 3 HTTP Simulators (`:9101–:9103`), Ratatui TUI |
+
+---
 
 ## Quick Start
 
 ```bash
-# Run formatting, compilation, tests, and strict clippy lints
+# 1. Start the 3 local simulated external APIs (Customer :9101, Payment :9102, Inventory :9103)
+cargo run -p arx-cli -- sim start
+
+# 2. Start the Control Plane + Web UI (http://127.0.0.1:8080)
+cargo run -p arx-cli -- serve --listen 127.0.0.1:8080 --allow-local-http
+
+# 3. Launch the interactive Ratatui Terminal UI
+cargo run -p arx-cli -- tui --allow-local-http
+
+# 4. Run the automated 9-stage E2E demo
+./scripts/demo_e2e.sh
+```
+
+## Verification
+
+```bash
 cargo fmt --check
 cargo check --workspace
 cargo test --workspace
 cargo clippy --workspace --all-targets --all-features -- -D warnings
-
-# Run migrations and start the health server
-cargo run -p arx-cli -- migrate
-cargo run -p arx-cli -- serve --listen 127.0.0.1:8080
+cd web && npm run test:academy && npm run build
 ```
 
 ## Documentation
 
-- **Full Technical Documentation Website (VitePress / GitHub Pages):** `documentation/` → `https://tejas-ingle.github.io/APIResilience-X/` *(enable via **Settings → Pages → Source: GitHub Actions**; workflow in `.github/workflows/deploy-docs.yml`)*
+- **In-App Interactive Docs & Troubleshooting Hub:** Open the **Docs & Guide** tab inside the Web Console (`9` chapters including *8. Troubleshooting & Error Solver*).
+- [Project Specification](docs/PROJECT_SPECIFICATION.md)
 - [Master Documentation Audit](docs/MASTER_DOCUMENTATION_AUDIT.md)
-- [Project Specification (Phase 0)](docs/PROJECT_SPECIFICATION.md)
+- [Final Product Verification Report](docs/FINAL_PRODUCT_VERIFICATION_REPORT.md)
 - [Crate Boundaries](docs/CRATE_BOUNDARIES.md)
-- [Data Model](docs/DATA_MODEL.md)
-- [Development Setup](docs/DEVELOPMENT_SETUP.md)
-- [Final Demo Runbook](docs/FINAL_DEMO_RUNBOOK.md)
+- [Demo Runbook](docs/DEMO_RUNBOOK.md)
+- [VitePress Source (`documentation/`)](documentation/)
