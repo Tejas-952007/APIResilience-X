@@ -1,0 +1,12 @@
+.git
+target
+web/node_modules
+documentation
+FINAL_PRESENTATION_PACKAGE
+demo
+data
+audit
+*.db
+*.db-wal
+*.db-shm
+.env
