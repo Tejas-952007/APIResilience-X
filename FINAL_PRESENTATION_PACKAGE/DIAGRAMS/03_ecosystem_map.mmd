@@ -1,0 +1,8 @@
+flowchart TB
+    HUB["arx Core Runtime + SQLite WAL"]
+    HUB --- WEB["Web Console (:8080)"]
+    HUB --- TUI["Ratatui TUI (8 Tabs)"]
+    HUB --- CLI["13-Command CLI"]
+    HUB --- SIM["3 Simulators (:9101-9103)"]
+    HUB --- AUD["SHA-256 Audit Outbox"]
+    HUB --- EXT["Public HTTPS APIs"]

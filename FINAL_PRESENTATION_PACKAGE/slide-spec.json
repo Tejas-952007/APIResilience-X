@@ -1,0 +1,258 @@
+{
+  "preset": "midnight-executive",
+  "theme": {
+    "primary": "#F07836",
+    "secondary": "#3B82F6",
+    "accent": "#F07836",
+    "accent_soft": "#2B221D",
+    "background": "#18191C",
+    "surface": "#25272D",
+    "surface2": "#1F2126",
+    "border": "#32353D",
+    "text": "#F4E8DC",
+    "muted": "#B4BCC8",
+    "ok": "#22C55E",
+    "ok_soft": "#162A1E",
+    "warn": "#EF4444",
+    "warn_soft": "#2E191B",
+    "dark_bg": "#121316",
+    "dark_surface": "#25272D",
+    "dark_text": "#F4E8DC",
+    "dark_muted": "#B4BCC8",
+    "hero_accent": "#F07836"
+  },
+  "metadata": {
+    "title": "APIResilience-X",
+    "subtitle": "Adaptive Runtime for Detecting, Understanding, and Recovering from Undocumented API Changes",
+    "team": "Tejas Ingle",
+    "event": "HackWave 3.0 — Problem Statement 3",
+    "footer": "APIResilience-X · HackWave 3.0 PS3"
+  },
+  "slides": [
+    {
+      "type": "title",
+      "eyebrow": "HACKWAVE 3.0 · PROBLEM STATEMENT 3 — THE INTERNET AFTER THE API",
+      "title": "APIResilience-X",
+      "subtitle": "An adaptive Rust runtime that detects undocumented API changes, maps downstream blast radius, and recovers compatibility safely with human-approved pure-data adapters.",
+      "callout": "Live HTTP Probe → Behavioural Drift Diff → Dependency Impact → Pure-Data TransformOp Recovery → SHA-256 Audit",
+      "links": ["https://github.com/Tejas-952007/APIResilience-X"]
+    },
+    {
+      "type": "problem_hook",
+      "kicker": "PROBLEM & MARKET IMPACT",
+      "title": "Undocumented upstream API changes silently break microservices and platform integrations",
+      "hero_stat": "8",
+      "hero_label": "Real Drift & Outage Modes Tested Across Customer, Payment & Inventory APIs",
+      "persona": "Backend, SRE & Platform Teams",
+      "right_title": "Why existing API tooling fails",
+      "points": [
+        "Static OpenAPI linters only run at build time and miss live runtime drift",
+        "Silent renames & type/scale shifts (cents -> dollars) corrupt downstream data",
+        "HTTP 429 rate limits & 503 outages need telemetry without faking 200s"
+      ],
+      "source": "Source: APIResilience-X Simulator Suite & Hyrum's Law (hyrumslaw.com)"
+    },
+    {
+      "type": "solution_split",
+      "kicker": "PROPOSED SOLUTION & CORE IDEAS",
+      "title": "Four deterministic ideas replace brittle hotfixes with fail-closed runtime recovery",
+      "steps": [
+        {
+          "title": "Live Behavioural Fingerprinting",
+          "detail": "Learns JSON shapes, quantiles, MAD, and Shannon entropy directly from HTTP traffic."
+        },
+        {
+          "title": "Blast-Radius Dependency Graph",
+          "detail": "Maps drifted fields to downstream workflows using segment-aware RFC 6901 matching."
+        },
+        {
+          "title": "Pure-Data TransformOp AST",
+          "detail": "Synthesizes lossless translations sealed by SHA-256 — zero eval or code generation."
+        },
+        {
+          "title": "Human-Approved Governance",
+          "detail": "Requires Consumer JSON Schema regression pass + explicit actor sign-off."
+        }
+      ],
+      "mockup": {
+        "label": "SAFETY GATES",
+        "status": "IMPLEMENTED",
+        "title": "Fail-Closed Adapter Checks",
+        "items": [
+          {"k": "Rename (name -> display_name)", "v": "RECOVERABLE"},
+          {"k": "Required Field Removed", "v": "HARD REJECTED"},
+          {"k": "Financial Scale Shift", "v": "HARD REJECTED"},
+          {"k": "429 / 503 Outage", "v": "ALERT ONLY"}
+        ],
+        "footer": "Every state transition writes an atomic SQLite outbox + SHA-256 JSONL audit entry."
+      }
+    },
+    {
+      "type": "architecture",
+      "kicker": "TECHNICAL ARCHITECTURE",
+      "title": "Six-crate acyclic Rust monolith with strict fail-closed security and zero unsafe code",
+      "nodes": [
+        {"label": "arx-probe", "sub": "SSRF Guard + Depth 64", "layer": 0, "status": "Implemented"},
+        {"label": "arx-drift", "sub": "Fingerprint + Impact", "layer": 1, "status": "Implemented"},
+        {"label": "arx-adapter", "sub": "TransformOp + SHA-256", "layer": 1, "status": "Implemented"},
+        {"label": "arx-store", "sub": "SQLite WAL + Outbox", "layer": 0, "status": "Implemented"},
+        {"label": "arx-cli / web", "sub": "Axum + TUI + React", "layer": 2, "status": "Implemented"}
+      ],
+      "highlights": [
+        {"title": "Acyclic 6-Crate DAG", "detail": "Cross-module contracts flow strictly through arx-core; zero cycles."},
+        {"title": "SSRF & Depth-64 Defense", "detail": "Blocks private IPv4/IPv6/NAT64, DNS rebinding, and >10MB bodies."},
+        {"title": "Hash-Chained Audit Outbox", "detail": "SQLite WAL transaction + AuditFileLock prevents log-state drift."}
+      ],
+      "callout": "Workspace enforces unsafe_code = forbid; adapters are pure-data ASTs with zero eval or shell execution."
+    },
+    {
+      "type": "workflow_trace",
+      "kicker": "METHODOLOGY & PIPELINE",
+      "title": "Five-stage algorithmic pipeline turns raw HTTP observations into verified recovery",
+      "steps": [
+        {"stage": "1. FINGERPRINT", "title": "ShapeTrie + Entropy", "detail": "[*] array folding, p95/MAD & ephemeral IDs", "signal": "DEPTH <= 32"},
+        {"stage": "2. DRIFT DIFF", "title": "Jaro-Winkler + Gate", "detail": "Binomial noise filter + type-Jaccard match", "signal": "CONF 0.95"},
+        {"stage": "3. IMPACT", "title": "Blast-Radius Graph", "detail": "RFC 6901 pointer match + diamond lattice", "signal": "SCORE 55/100"},
+        {"stage": "4. ADAPTER", "title": "TransformOp + Schema", "detail": "SHA-256 sealed AST + 7 unsafe rejection gates", "signal": "REG PASSED"},
+        {"stage": "5. VERIFY", "title": "Human Sign-Off", "detail": "Actor approval + <100ms atomic rollback", "signal": "BLAST 2 -> 0"}
+      ],
+      "callout": "Immutable ImpactRunSnapshot persists graph + adapter digest so every historical run is 100% reproducible."
+    },
+    {
+      "type": "device_showcase",
+      "kicker": "WORKING PROTOTYPE",
+      "title": "Live Graphite workspace visualizes 6 KPIs, 429 failures, topology, and 6-stage recovery",
+      "screens": [
+        {
+          "title": "Overview & 429 Failure Graphs",
+          "desc": "6 headline KPIs, Risk-to-Recovery Journey, Latency & 429 Trend, and HTTP Status Breakdown.",
+          "image": "SCREENSHOTS/01_overview_dashboard.png",
+          "metric": "6 HEADLINE KPIS"
+        },
+        {
+          "title": "Interactive Dependency Topology",
+          "desc": "Directed SVG graph highlighting drifted paths and downstream protection.",
+          "image": "SCREENSHOTS/02_topology_and_recovery.png",
+          "metric": "SVG TOPOLOGY"
+        },
+        {
+          "title": "6-Stage Recovery Wizard",
+          "desc": "Plain-English diff, SHA-256 validation, regression gate, and human approval.",
+          "image": "SCREENSHOTS/03_recovery_wizard.png",
+          "metric": "6-STAGE WIZARD"
+        }
+      ],
+      "journey": "End-to-end live demo recorded in demo/apiresilience-x-demo.mp4 (104.5s, 1920x1080)."
+    },
+    {
+      "type": "chart",
+      "kicker": "VERIFIED BENCHMARKS",
+      "title": "Verified across Rust tests, E2E drift recovery, and 100% unsafe-repair rejection",
+      "chart_type": "column",
+      "categories": ["demo_e2e.sh (9/9)", "Scenarios (8/8)", "Unsafe Rejected (5/5)", "Web Tests (12/12)"],
+      "series": [{"name": "Pass Rate (%)", "values": [100, 100, 100, 100]}],
+      "kpis": [
+        {"value": "2 -> 0", "label": "Blast radius after adapter activation"},
+        {"value": "47", "label": "Hash-chained audit entries in E2E run"}
+      ],
+      "takeaway": "Zero clippy warnings, zero unsafe Rust, and 100% rejection of unsafe field-removal or financial coercions.",
+      "source": "Source: cargo test --workspace, npm run test:academy, ./scripts/demo_e2e.sh (2026-12-27)"
+    },
+    {
+      "type": "table",
+      "kicker": "COMPETITIVE DIFFERENTIATION",
+      "title": "Pure-data runtime recovery with fail-closed gates outperforms static linters and blind proxies",
+      "highlight_last": true,
+      "rows": [
+        ["Approach", "Limitation", "Runtime Safety & Impact"],
+        ["Static OpenAPI Linters", "Build-time only; misses undocumented runtime drift", "✕ No runtime recovery"],
+        ["API Gateways / Proxies", "Manual redeploy; no semantic blast-radius graph", "✕ No drift intelligence"],
+        ["LLM Auto-Code-Gen", "Arbitrary code execution risk & hallucinations", "✕ Unsafe execution boundary"],
+        ["APIResilience-X (Ours)", "Live probing + TransformOp AST + Blast Radius", "✓ SHA-256 + Human Gate"]
+      ],
+      "callout": "Combines statistical runtime intelligence with strict deterministic safety."
+    },
+    {
+      "type": "ecosystem_map",
+      "kicker": "RUNTIME ECOSYSTEM",
+      "title": "One unified Rust binary powers the Web Console, Ratatui TUI, 13-command CLI, and 3 Simulators",
+      "hub": {
+        "name": "arx Core",
+        "role": "SQLITE WAL ENGINE",
+        "summary": "Single native Rust ELF binary coordinating probing, drift diff, impact, adapters, and audit."
+      },
+      "spokes": [
+        {"name": "Web Console (:8080)", "interaction": "9-view React + TypeScript workspace & Guided Academy"},
+        {"name": "Ratatui TUI (arx tui)", "interaction": "8-tab interactive terminal control plane"},
+        {"name": "13-Command CLI", "interaction": "Scriptable CI/CD checks & ./scripts/demo_e2e.sh"},
+        {"name": "3 HTTP Simulators", "interaction": "Customer (:9101), Payment (:9102), Inventory (:9103)"},
+        {"name": "Audit Outbox", "interaction": "Cross-process AuditFileLock + SHA-256 JSONL chain"},
+        {"name": "Public HTTPS APIs", "interaction": "SSRF-safe live probing for external endpoints"}
+      ]
+    },
+    {
+      "type": "table",
+      "kicker": "LIMITATIONS & FUTURE SCOPE",
+      "title": "Honest current boundaries paired with a concrete Phase 8 production roadmap",
+      "highlight_last": false,
+      "rows": [
+        ["Area", "Current Limitation (Honest)", "Future Scope (Phase 8 Roadmap)"],
+        ["Probing Cadence", "On-demand via UI, CLI, or external cron", "Built-in tokio background polling scheduler"],
+        ["Upstream Auth", "Public HTTPS & local HTTP; no Bearer UI yet", "Env / vault SecretString header-ref injection"],
+        ["Traffic Routing", "Control-plane /api/adapters/apply endpoint", "Drop-in Axum inline reverse-proxy gateway mode"],
+        ["Protocols", "HTTP/1.1–2 + JSON payloads (depth <= 64)", "gRPC / Protobuf & GraphQL schema drift support"]
+      ],
+      "callout": "All Phase 1–7D features are implemented and tested; Phase 8 items are clearly marked planned."
+    },
+    {
+      "type": "literature_review",
+      "kicker": "RESEARCH & STANDARDS",
+      "title": "Grounded in contract-first evolution, RFC 6901 pointers, and OWASP SSRF defense",
+      "papers": [
+        {
+          "title": "Hyrum's Law (Observable Contracts)",
+          "authors": "H. Wright / T. Winters",
+          "year": "2017",
+          "url": "https://www.hyrumslaw.com/",
+          "contribution": "Consumers depend on all observable API behaviours, not just written specs.",
+          "adopted": "Live traffic fingerprinting & drift detection."
+        },
+        {
+          "title": "Parallel Change (Expand & Contract)",
+          "authors": "M. Fowler",
+          "year": "2014",
+          "url": "https://martinfowler.com/bliki/ParallelChange.html",
+          "contribution": "Zero-downtime backward-compatible interface translation pattern.",
+          "adopted": "Pure-data TransformOp compatibility adapters."
+        },
+        {
+          "title": "RFC 6901: JSON Pointer",
+          "authors": "IETF",
+          "year": "2013",
+          "url": "https://datatracker.ietf.org/doc/html/rfc6901",
+          "contribution": "Deterministic segment-aware JSON field addressing.",
+          "adopted": "Strict pointer traversal without wildcards."
+        },
+        {
+          "title": "JSON Schema Draft 2020-12 & OWASP SSRF",
+          "authors": "JSON Schema Org / OWASP",
+          "year": "2024",
+          "url": "https://json-schema.org/specification",
+          "contribution": "Contract validation + IPv4/IPv6 CIDR & DNS pinning rules.",
+          "adopted": "Regression gate & BoundedHttpClient SSRF guard."
+        }
+      ]
+    },
+    {
+      "type": "demo_closing",
+      "kicker": "LIVE DEMO & REPOSITORY",
+      "headline": "Thank You",
+      "title": "Explore the live code, 104-second E2E demo video, and NotebookLM prompt pack",
+      "subtitle": "APIResilience-X — HackWave 3.0 PS3",
+      "body": "104s Live Demo Video: demo/apiresilience-x-demo.mp4\nOne-Command CLI E2E: ./scripts/demo_e2e.sh\nNotebookLM Pack: FINAL_PRESENTATION_PACKAGE/NOTEBOOKLM_PACKAGE/",
+      "qr_image": "BACKGROUNDS/github_repo_qr.png",
+      "qr_instruction": "Scan for GitHub repository & demo video",
+      "demo_url": "https://github.com/Tejas-952007/APIResilience-X"
+    }
+  ]
+}

@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>APIResilience-X — Interactive Hackathon Presentation</title>
+<style>
+  :root {
+    --bg: #18191C;
+    --surface: #25272D;
+    --recessed: #121316;
+    --border: rgba(255,255,255,0.10);
+    --border-strong: rgba(255,255,255,0.20);
+    --accent: #F07836;
+    --accent-soft: rgba(240,120,54,0.14);
+    --text: #F4E8DC;
+    --text-sec: #D1D5DB;
+    --muted: #9CA3AF;
+    --ok: #22C55E;
+    --warn: #F59E0B;
+    --err: #EF4444;
+    --info: #3B82F6;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .mono { font-family: "JetBrains Mono", "Fira Code", monospace; }
+  .deck-shell { display: flex; flex-direction: column; height: 100vh; }
+  .deck-topbar {
+    height: 52px; padding: 0 24px;
+    background: var(--recessed); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+  .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  .nav-controls { display: flex; align-items: center; gap: 8px; }
+  button {
+    background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #18191C; border-color: var(--accent); }
+  button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+  .progress-bar { height: 3px; background: var(--recessed); width: 100%; flex-shrink: 0; }
+  .progress-fill { height: 100%; background: var(--accent); transition: width 0.25s ease; }
+
+  .slide-stage { flex: 1; overflow-y: auto; padding: 28px 48px; display: flex; align-items: center; justify-content: center; }
+  .slide { display: none; width: 100%; max-width: 1240px; animation: fadeIn 0.2s ease; }
+  .slide.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  .kicker {
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 8px;
+  }
+  h1 { font-size: 46px; line-height: 1.12; margin: 0 0 14px; color: var(--text); letter-spacing: -0.02em; }
+  h2 { font-size: 30px; line-height: 1.2; margin: 0 0 14px; color: var(--text); }
+  .lead { font-size: 17px; line-height: 1.6; color: var(--text-sec); margin: 0 0 22px; max-width: 900px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px;
+  }
+  .card.accent-left { border-left: 3px solid var(--accent); }
+  .card-title { font-size: 15.5px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  .card-body { font-size: 13.5px; line-height: 1.55; color: var(--text-sec); }
+  .pill {
+    display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    border: 1px solid var(--border-strong); color: var(--text-sec);
+  }
+  .pill.ok { color: #86EFAC; border-color: rgba(34,197,94,0.45); background: rgba(34,197,94,0.12); }
+  .pill.warn { color: #FDE68A; border-color: rgba(245,158,11,0.45); background: rgba(245,158,11,0.12); }
+  .pill.err { color: #FCA5A5; border-color: rgba(239,68,68,0.45); background: rgba(239,68,68,0.12); }
+  .pill.accent { color: #FDBA74; border-color: rgba(240,120,54,0.5); background: var(--accent-soft); }
+
+  /* Interactive Architecture */
+  .arch-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .arch-node {
+    flex: 1 1 160px; text-align: left; padding: 14px; border-radius: 8px;
+    background: var(--surface); border: 1.5px solid var(--border); cursor: pointer;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .arch-node:hover, .arch-node.selected { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-2px); }
+  .arch-arrow { color: var(--accent); font-weight: 800; font-size: 18px; }
+
+  pre {
+    margin: 0; padding: 14px; border-radius: 8px; background: var(--recessed);
+    border: 1px solid var(--border); font-size: 12.5px; line-height: 1.5; color: #E5E7EB; overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  th { color: var(--accent); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+  img.shot { width: 100%; border-radius: 8px; border: 1px solid var(--border-strong); }
+
+  .notes-drawer {
+    display: none; background: var(--recessed); border-top: 1px solid var(--accent);
+    padding: 12px 28px; font-size: 13.5px; color: var(--text-sec); flex-shrink: 0;
+  }
+  .notes-drawer.open { display: block; }
+  @media (max-width: 900px) {
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    .slide-stage { padding: 18px; }
+    h1 { font-size: 32px; }
+    h2 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="deck-shell">
+  <header class="deck-topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>APIResilience-X</span>
+      <span class="mono" style="color:var(--muted);font-size:12px;">HackWave 3.0 · PS3</span>
+    </div>
+    <div class="nav-controls">
+      <span id="slideCounter" class="mono" style="font-size:12px;color:var(--muted);margin-right:6px;">01 / 11</span>
+      <button type="button" onclick="prevSlide()">← Prev</button>
+      <button type="button" class="primary" onclick="nextSlide()">Next →</button>
+      <button type="button" id="notesBtn" onclick="toggleNotes()">Speaker Notes (S)</button>
+      <button type="button" onclick="document.documentElement.requestFullscreen?.()">Fullscreen</button>
+    </div>
+  </header>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:9%"></div></div>
+
+  <main class="slide-stage">
+    <!-- SLIDE 1 -->
+    <section class="slide active" data-notes="Introduce APIResilience-X for HackWave 3.0 PS3: an adaptive Rust runtime that observes live APIs, detects undocumented drift, maps blast radius, and recovers safely with human-approved pure-data adapters.">
+      <div class="kicker mono">HACKWAVE 3.0 · PROBLEM STATEMENT 3 — THE INTERNET AFTER THE API</div>
+      <h1>APIResilience-X</h1>
+      <p class="lead">An adaptive, fail-closed Rust runtime that detects undocumented upstream API changes, maps downstream blast radius, and recovers compatibility safely using human-approved pure-data adapters.</p>
+      <div class="grid-4" style="margin-bottom:20px;">
+        <div class="card accent-left"><div class="card-title">1. Live Probe</div><div class="card-body">SSRF-safe HTTP/JSON telemetry with secret redaction.</div></div>
+        <div class="card accent-left"><div class="card-title">2. Drift Intelligence</div><div class="card-body">Statistical baseline + structural, semantic & 429/503 diff.</div></div>
+        <div class="card accent-left"><div class="card-title">3. Blast Radius</div><div class="card-body">Persistent dependency graph + RFC 6901 impact scoring.</div></div>
+        <div class="card accent-left"><div class="card-title">4. Safe Recovery</div><div class="card-body">Pure-data TransformOp AST + SHA-256 + human gate.</div></div>
+      </div>
+      <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <span class="pill ok">Native Rust (unsafe_code = forbid)</span>
+        <span class="pill accent">6-Crate Modular Monolith</span>
+        <span class="pill">React + TypeScript + Ratatui TUI</span>
+        <span class="mono" style="color:var(--muted);font-size:12.5px;">github.com/Tejas-952007/APIResilience-X</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2 -->
+    <section class="slide" data-notes="Explain why static OpenAPI specs and manual hotfixes fail when upstream providers rename fields, alter numeric scales, or return 429/503 errors.">
+      <div class="kicker mono">01 · PROBLEM STATEMENT & MARKET IMPACT</div>
+      <h2>Undocumented upstream API changes silently break downstream apps</h2>
+      <p class="lead">Modern platforms depend on external APIs (payments, identity, inventory). When providers ship unannounced changes, static OpenAPI specs stay outdated and consumers crash in production.</p>
+      <div class="grid-3">
+        <div class="card">
+          <span class="pill err">STRUCTURAL DRIFT</span>
+          <div class="card-title" style="margin-top:10px;">Silent Renames & Removals</div>
+          <div class="card-body">Renaming <code>name</code> → <code>display_name</code> or deleting <code>email</code> breaks parsers and checkout workflows without warning.</div>
+        </div>
+        <div class="card">
+          <span class="pill warn">SEMANTIC DRIFT</span>
+          <div class="card-title" style="margin-top:10px;">Type & Financial Scale Shifts</div>
+          <div class="card-body">Changing <code>amount_cents</code> from integer <code>2500</code> to float <code>25.00</code> corrupts billing if blindly coerced.</div>
+        </div>
+        <div class="card">
+          <span class="pill warn">OPERATIONAL DRIFT</span>
+          <div class="card-title" style="margin-top:10px;">429 Rate Limits & 503 Outages</div>
+          <div class="card-body">Upstream throttling and outages require real-time failure visibility without masking errors as fake 200 OKs.</div>
+        </div>
+      </div>
+      <div class="card accent-left" style="margin-top:16px;">
+        <div class="card-title">Market & Engineering Impact</div>
+        <div class="card-body">Eliminates blind debugging and emergency hotfixes by giving SRE & Backend teams live drift detection, exact blast-radius mapping, and reversible (<code>&lt;100 ms</code>) compatibility recovery.</div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3 -->
+    <section class="slide" data-notes="Highlight what makes APIResilience-X unique: pure-data TransformOp AST instead of arbitrary code-gen, SHA-256 pinning, and fail-closed safety gates.">
+      <div class="kicker mono">02 · PROPOSED SOLUTION & UNIQUE ADVANTAGES</div>
+      <h2>Why APIResilience-X is uniquely safe, explainable, and production-minded</h2>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">1. Pure-Data TransformOp AST (No Code Execution)</div>
+          <div class="card-body">Unlike LLM code-gen tools, adapters are deterministic JSON AST operations (<code>RenameField</code>, <code>CopyField</code>, <code>SetDefault</code>) with zero <code>eval</code>, shell, or arbitrary scripts.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">2. Fail-Closed 7-Gate Safety Engine</div>
+          <div class="card-body">Hard-rejects unsafe repairs (<code>required_field_removed</code>, financial scale changes, auth boundaries, 429/503 masking) instead of guessing lossy defaults.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">3. SHA-256 Pinning & Regression Gate</div>
+          <div class="card-body">Every proposal is sealed with canonical <code>artifact_sha256</code>, verified against Consumer JSON Schema, and requires explicit human approval before activation.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">4. Tamper-Evident Audit & Reproducible Snapshots</div>
+          <div class="card-body">Every impact run saves an immutable <code>ImpactRunSnapshot</code>, and every state mutation writes an atomic SQLite outbox + SHA-256 hash-chained JSONL log.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: INTERACTIVE ARCHITECTURE -->
+    <section class="slide" data-notes="Click each architecture block live to explain its exact responsibility, inputs/outputs, and security boundaries to judges.">
+      <div class="kicker mono">03 · INTERACTIVE ARCHITECTURE EXPLORER (CLICK ANY BLOCK)</div>
+      <h2>Six-crate acyclic Rust monolith — click a block to inspect its role</h2>
+      <div class="arch-flow">
+        <button type="button" class="arch-node selected" onclick="selectArch('probe', this)">
+          <div class="mono" style="font-size:11px;color:var(--accent);">CRATE 01</div>
+          <div style="font-weight:700;margin:4px 0;">arx-probe</div>
+          <div style="font-size:12px;color:var(--muted);">SSRF & HTTP Probe</div>
+        </button>
+        <span class="arch-arrow">→</span>
+        <button type="button" class="arch-node" onclick="selectArch('drift', this)">
+          <div class="mono" style="font-size:11px;color:var(--accent);">CRATE 02</div>
+          <div style="font-weight:700;margin:4px 0;">arx-drift</div>
+          <div style="font-size:12px;color:var(--muted);">Fingerprint & Impact</div>
+        </button>
+        <span class="arch-arrow">→</span>
+        <button type="button" class="arch-node" onclick="selectArch('adapter', this)">
+          <div class="mono" style="font-size:11px;color:var(--accent);">CRATE 03</div>
+          <div style="font-weight:700;margin:4px 0;">arx-adapter</div>
+          <div style="font-size:12px;color:var(--muted);">TransformOp & Gate</div>
+        </button>
+        <span class="arch-arrow">→</span>
+        <button type="button" class="arch-node" onclick="selectArch('store', this)">
+          <div class="mono" style="font-size:11px;color:var(--accent);">CRATE 04</div>
+          <div style="font-weight:700;margin:4px 0;">arx-store</div>
+          <div style="font-size:12px;color:var(--muted);">SQLite WAL + Audit</div>
+        </button>
+        <span class="arch-arrow">→</span>
+        <button type="button" class="arch-node" onclick="selectArch('cli', this)">
+          <div class="mono" style="font-size:11px;color:var(--accent);">CRATE 05-06</div>
+          <div style="font-weight:700;margin:4px 0;">arx-cli + arx-core</div>
+          <div style="font-size:12px;color:var(--muted);">Axum · TUI · Sim · DTOs</div>
+        </button>
+      </div>
+      <div class="card accent-left" id="archInspector"></div>
+    </section>
+
+    <!-- SLIDE 5: INTERACTIVE DRIFT -> RECOVERY SIMULATOR -->
+    <section class="slide" data-notes="Toggle between Baseline, Rename Drift, 429 Outage, and Adapter Recovered states live to demonstrate how APIResilience-X behaves in each case.">
+      <div class="kicker mono">04 · INTERACTIVE RECOVERY & 429 SIMULATOR</div>
+      <h2>See how APIResilience-X responds to live API changes</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+        <button type="button" class="active" onclick="setSimState('baseline', this)">1. Baseline (200 OK)</button>
+        <button type="button" onclick="setSimState('rename', this)">2. Rename Drift (name → display_name)</button>
+        <button type="button" onclick="setSimState('rate429', this)">3. Operational Drift (HTTP 429)</button>
+        <button type="button" onclick="setSimState('recovered', this)">4. Adapter Active (Recovered)</button>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Upstream HTTP Payload</div>
+          <pre id="simPayload"></pre>
+        </div>
+        <div class="card accent-left">
+          <div class="card-title" id="simVerdictTitle"></div>
+          <div class="card-body" id="simVerdictBody"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: METHODOLOGY -->
+    <section class="slide" data-notes="Walk through the exact mathematical and algorithmic methodology: ShapeTrie array folding, Shannon entropy, Jaro-Winkler rename matching, RFC 6901 blast radius, and SHA-256 regression.">
+      <div class="kicker mono">05 · METHODOLOGY & CORE ALGORITHMS</div>
+      <h2>Deterministic, explainable algorithms — zero black-box guessing</h2>
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-title">1. Behavioural Fingerprinting</div>
+          <div class="card-body">Canonical <code>BTreeMap</code> / <code>ShapeTrie</code> with <code>[*]</code> array folding (max depth 32), nearest-rank <code>p50/p95/p99</code>, MAD, and Shannon-entropy ephemeral-ID filtering.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">2. Drift & Rename Matching</div>
+          <div class="card-body">6-dimension diff with binomial sparse-absence gate and Jaro-Winkler + type-Jaccard rename scoring, producing explainable findings & confidence.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">3. Blast Radius & Protection</div>
+          <div class="card-body">Segment-aware RFC 6901 pointer matching over the persistent dependency graph with diamond protection lattice and immutable <code>ImpactRunSnapshot</code>.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: LIVE SCREENSHOTS -->
+    <section class="slide" data-notes="Show the actual running Graphite + Burnt Orange React workspace screenshots.">
+      <div class="kicker mono">06 · WORKING PROTOTYPE (LIVE WEB WORKSPACE)</div>
+      <h2>Graphite + Burnt Orange control plane with 6 KPIs, 429 graphs & 6-stage wizard</h2>
+      <div class="grid-3">
+        <div class="card"><img class="shot" src="SCREENSHOTS/01_overview_dashboard.png" alt="Overview" /><div class="card-title" style="margin-top:10px;">Overview & 429 Graphs</div></div>
+        <div class="card"><img class="shot" src="SCREENSHOTS/02_topology_and_recovery.png" alt="Topology" /><div class="card-title" style="margin-top:10px;">Interactive SVG Topology</div></div>
+        <div class="card"><img class="shot" src="SCREENSHOTS/03_recovery_wizard.png" alt="Recovery Wizard" /><div class="card-title" style="margin-top:10px;">6-Stage Recovery Wizard</div></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: VERIFIED BENCHMARKS -->
+    <section class="slide" data-notes="Cite only directly executed and verified test results from 2026-12-27.">
+      <div class="kicker mono">07 · VERIFIED BENCHMARKS & SAFETY EVIDENCE</div>
+      <h2>100% pass across Rust workspace, frontend tests, and E2E recovery gates</h2>
+      <div class="grid-4" style="margin-bottom:16px;">
+        <div class="card accent-left"><div style="font-size:34px;font-weight:800;color:var(--accent);">9 / 9</div><div class="card-body"><code>demo_e2e.sh</code> stages passed</div></div>
+        <div class="card accent-left"><div style="font-size:34px;font-weight:800;color:var(--ok);">8 / 8</div><div class="card-body">Simulator drift scenarios classified</div></div>
+        <div class="card accent-left"><div style="font-size:34px;font-weight:800;color:var(--ok);">2 → 0</div><div class="card-body">Blast radius after adapter activation</div></div>
+        <div class="card accent-left"><div style="font-size:34px;font-weight:800;color:var(--accent);">12 / 12</div><div class="card-body">Frontend Academy & Topology tests</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Verification Commands Executed (Exit Code 0)</div>
+        <div class="card-body mono" style="font-size:12.5px;">
+          cargo fmt --check · cargo check --workspace · cargo test --workspace · cargo clippy --all-targets -- -D warnings · npm run test:academy · npm run build · ./scripts/demo_e2e.sh (47 audit entries, required_field_removed rejected)
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: COMPETITIVE MATRIX -->
+    <section class="slide" data-notes="Contrast APIResilience-X against static OpenAPI linters, API gateways, and LLM code-gen.">
+      <div class="kicker mono">08 · COMPETITIVE DIFFERENTIATION</div>
+      <h2>Why deterministic pure-data runtime recovery beats existing tools</h2>
+      <div class="card">
+        <table>
+          <thead><tr><th>Approach</th><th>Core Limitation</th><th>APIResilience-X Advantage</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Static OpenAPI Linters</strong></td><td>Build-time only; blind to undocumented live drift</td><td><span class="pill ok">Live HTTP probe + statistical fingerprint</span></td></tr>
+            <tr><td><strong>API Gateways / Proxies</strong></td><td>Manual redeploy; no semantic blast-radius graph</td><td><span class="pill ok">Automated TransformOp + dependency graph</span></td></tr>
+            <tr><td><strong>LLM Auto-Code-Gen</strong></td><td>Arbitrary code execution risk &amp; hallucinations</td><td><span class="pill ok">Pure-data AST + SHA-256 + human gate</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: LIMITATIONS & FUTURE SCOPE -->
+    <section class="slide" data-notes="State honest current limitations and our Phase 8 roadmap for production scaling.">
+      <div class="kicker mono">09 · HONEST LIMITATIONS & FUTURE SCOPE</div>
+      <h2>Transparent current boundaries &amp; Phase 8 production roadmap</h2>
+      <div class="card">
+        <table>
+          <thead><tr><th>Area</th><th>Current Limitation (Honest)</th><th>Future Scope (Phase 8 Roadmap)</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Probing Cadence</strong></td><td>On-demand via UI, CLI, or external cron</td><td>Built-in <code>tokio</code> background polling scheduler</td></tr>
+            <tr><td><strong>Upstream Auth</strong></td><td>Public HTTPS &amp; local HTTP; no Bearer secret UI yet</td><td>Env / vault <code>SecretString</code> header-ref injection</td></tr>
+            <tr><td><strong>Traffic Routing</strong></td><td>Control-plane <code>/api/adapters/apply</code> endpoint</td><td>Drop-in Axum inline reverse-proxy gateway mode</td></tr>
+            <tr><td><strong>Protocols</strong></td><td>HTTP/1.1–2 + JSON payloads (depth &le; 64)</td><td>gRPC / Protobuf &amp; GraphQL schema drift support</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: REFERENCES & DEMO QR -->
+    <section class="slide" data-notes="Present grounded research references and invite judges to scan the GitHub QR code or watch the 104s demo video.">
+      <div class="kicker mono">10 · RESEARCH REFERENCES & LIVE DEMO</div>
+      <h2>Grounded in engineering standards — explore the live code &amp; video</h2>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Research &amp; Standards References</div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
+            <div><strong>[1] Hyrum&apos;s Law (2017):</strong> Observable behaviour contracts — <code>hyrumslaw.com</code></div>
+            <div><strong>[2] Parallel Change (2014):</strong> Expand &amp; Contract migrations — <code>martinfowler.com</code></div>
+            <div><strong>[3] RFC 6901 (2013):</strong> Deterministic JSON Pointer — <code>datatracker.ietf.org/doc/html/rfc6901</code></div>
+            <div><strong>[4] JSON Schema 2020-12 &amp; OWASP SSRF:</strong> Contract gating &amp; CIDR/DNS pinning</div>
+          </div>
+        </div>
+        <div class="card accent-left" style="display:flex;gap:18px;align-items:center;">
+          <img src="BACKGROUNDS/github_repo_qr.png" alt="GitHub QR" style="width:140px;height:140px;border-radius:8px;background:#fff;padding:6px;" />
+          <div>
+            <div class="card-title">Scan for GitHub &amp; Demo Video</div>
+            <div class="card-body">
+              <div class="mono" style="color:var(--accent);font-size:12.5px;">github.com/Tejas-952007/APIResilience-X</div>
+              <div style="margin-top:6px;">Video: <code>demo/apiresilience-x-demo.mp4</code></div>
+              <div>CLI E2E: <code>./scripts/demo_e2e.sh</code></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="notes-drawer" id="notesDrawer">
+    <strong style="color:var(--accent);">Speaker Note:</strong> <span id="notesText"></span>
+  </footer>
+</div>
+
+<script>
+const ARCH_INFO = {
+  probe: {
+    title: "arx-probe — SSRF-Safe Live HTTP Observation",
+    why: "Why it exists: Never trust static OpenAPI docs or unvalidated URLs. Executes real HTTP/TLS probes while blocking SSRF.",
+    io: "Input: ApiEndpoint -> Output: ObservationRecord (status, latency, headers, JSON)",
+    sec: "Security: Blocks private IPv4/IPv6/NAT64/link-local, DNS rebinding, >10MB bodies, >64 JSON depth; redacts secrets."
+  },
+  drift: {
+    title: "arx-drift — Fingerprinting, Drift Diff & Blast Radius",
+    why: "Why it exists: Separates ephemeral noise (UUIDs, timestamps) from real structural/semantic/operational breaking changes and maps downstream impact.",
+    io: "Input: Baseline + Recent Observations + Dependency Graph -> Output: ExplainableDriftReport + ImpactAnalysisRun",
+    sec: "Integrity: Cross-endpoint adapter isolation, segment-aware RFC 6901 matching, immutable ImpactRunSnapshot."
+  },
+  adapter: {
+    title: "arx-adapter — Pure-Data TransformOp Synthesis & Safety Gates",
+    why: "Why it exists: Restores consumer compatibility safely without deploying emergency code or executing arbitrary LLM scripts.",
+    io: "Input: ExplainableDriftReport + Consumer JSON Schema -> Output: Validated AdapterProposal + RegressionReport",
+    sec: "Safety: Pure-data TransformOp AST only, canonical SHA-256 pinning, 7 unsafe-repair rejection gates, human approval."
+  },
+  store: {
+    title: "arx-store — SQLite WAL Persistence & Tamper-Evident Audit Outbox",
+    why: "Why it exists: Guarantees state and audit logs never drift apart even under process crashes or concurrent requests.",
+    io: "Input: Domain Mutations -> Output: SQLite V1-V8 (18 tables) + audit/arx-audit.jsonl",
+    sec: "Integrity: BEGIN IMMEDIATE migrations, atomic audit_outbox, cross-process AuditFileLock, SHA-256 hash chain."
+  },
+  cli: {
+    title: "arx-cli + arx-core — Unified Binary, Axum Control Plane, TUI & Simulators",
+    why: "Why it exists: Wires the 4 acyclic library crates via arx-core traits into Web UI (:8080), Ratatui TUI, 13 CLI commands, and 3 HTTP simulators.",
+    io: "Surfaces: React Console, Ratatui TUI, Clap CLI, Customer/Payment/Inventory simulators (:9101-9103)",
+    sec: "Compile-time guarantee: unsafe_code = forbid across the entire Cargo workspace."
+  }
+};
+
+const SIM_STATES = {
+  baseline: {
+    payload: '{\n  "id": "usr_1",\n  "name": "Ada Lovelace",\n  "email": "ada@example.com",\n  "tier": "enterprise"\n}',
+    title: "Baseline Healthy (200 OK)",
+    body: "All required consumer fields (id, name, email) are present. BaselineBehaviourFingerprint is saved and green in Overview KPIs."
+  },
+  rename: {
+    payload: '{\n  "id": "usr_1",\n  "display_name": "Ada Lovelace",\n  "email": "ada@example.com",\n  "tier": "enterprise"\n}',
+    title: "SOFT_BREAKING Drift Detected (conf = 0.95)",
+    body: "BehaviouralDriftEngine identifies name -> display_name rename. ImpactAnalysisEngine flags downstream crm-sync & checkout-wf as UNPROTECTED (score 55/100)."
+  },
+  rate429: {
+    payload: 'HTTP/1.1 429 Too Many Requests\nRetry-After: 30\n{\n  "error": "rate_limit_exceeded",\n  "retry_after_seconds": 30\n}',
+    title: "Operational Drift (HTTP 429 Rate Limit)",
+    body: "Plotted immediately as amber 429 dots in Overview Latency & Status Breakdown. Adapter synthesizer refuses to fake 200 payloads during outages."
+  },
+  recovered: {
+    payload: '{\n  "id": "usr_1",\n  "name": "Ada Lovelace",\n  "email": "ada@example.com",\n  "tier": "enterprise"\n}',
+    title: "Verified Recovery (Blast Radius 2 -> 0)",
+    body: "Pure-data RenameField (/display_name -> /name) passed SHA-256 validation, Consumer JSON Schema regression, and human approval. Downstream apps receive 'name' again."
+  }
+};
+
+let current = 0;
+const slides = Array.from(document.querySelectorAll('.slide'));
+function renderSlide() {
+  slides.forEach((s, i) => s.classList.toggle('active', i === current));
+  document.getElementById('slideCounter').textContent = `${String(current + 1).padStart(2,'0')} / ${slides.length}`;
+  document.getElementById('progressFill').style.width = `${((current + 1) / slides.length) * 100}%`;
+  document.getElementById('notesText').textContent = slides[current].dataset.notes || '';
+}
+function nextSlide() { if (current < slides.length - 1) { current++; renderSlide(); } }
+function prevSlide() { if (current > 0) { current--; renderSlide(); } }
+function toggleNotes() { document.getElementById('notesDrawer').classList.toggle('open'); }
+function selectArch(key, btn) {
+  document.querySelectorAll('.arch-node').forEach(n => n.classList.remove('selected'));
+  if (btn) btn.classList.add('selected');
+  const d = ARCH_INFO[key];
+  document.getElementById('archInspector').innerHTML =
+    `<div class="card-title">${d.title}</div>
+     <div class="card-body" style="margin-bottom:8px;">${d.why}</div>
+     <div class="mono" style="font-size:12px;color:var(--accent);margin-bottom:6px;">${d.io}</div>
+     <div class="card-body">${d.sec}</div>`;
+}
+function setSimState(key, btn) {
+  const parent = btn.parentElement;
+  parent.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const s = SIM_STATES[key];
+  document.getElementById('simPayload').textContent = s.payload;
+  document.getElementById('simVerdictTitle').textContent = s.title;
+  document.getElementById('simVerdictBody').textContent = s.body;
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+  if (e.key.toLowerCase() === 's') toggleNotes();
+});
+selectArch('probe', document.querySelector('.arch-node'));
+setSimState('baseline', document.querySelectorAll('.slide')[4].querySelector('button'));
+renderSlide();
+</script>
+</body>
+</html>

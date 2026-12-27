@@ -17,7 +17,10 @@ use ratatui::backend::CrosstermBackend;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Cell, Paragraph, Row, Table, Tabs, Wrap};
+use ratatui::widgets::{
+    Bar, BarChart, BarGroup, Block, Borders, Cell, Gauge, Paragraph, Row, Sparkline, Table, Tabs,
+    Wrap,
+};
 use ratatui::{Frame, Terminal};
 use serde_json::json;
 
@@ -911,10 +914,15 @@ fn render_tabs(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
 }
 
 fn render_overview(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
+    let vsplit = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([Constraint::Percentage(54), Constraint::Percentage(46)])
+        .split(area);
+
     let cols = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(48), Constraint::Percentage(52)])
-        .split(area);
+        .split(vsplit[0]);
 
     let active_adapters = state
         .adapters
@@ -926,14 +934,12 @@ fn render_overview(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
             Span::styled("Endpoints: ", Style::default().fg(MUTED_GREY)),
             Span::styled(
                 state.endpoints.len().to_string(),
-                Style::default().fg(WARM_WHITE),
+                Style::default().fg(WARM_WHITE).add_modifier(Modifier::BOLD),
             ),
-        ]),
-        Line::from(vec![
-            Span::styled("Dependency Graph: ", Style::default().fg(MUTED_GREY)),
+            Span::styled("   Graph: ", Style::default().fg(MUTED_GREY)),
             Span::styled(
-                format!("{} nodes / {} edges", state.nodes.len(), state.edges.len()),
-                Style::default().fg(WARM_WHITE),
+                format!("{}N / {}E", state.nodes.len(), state.edges.len()),
+                Style::default().fg(INFO_SKY),
             ),
         ]),
         Line::from(vec![
@@ -942,11 +948,9 @@ fn render_overview(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
                 state.impact_runs.len().to_string(),
                 Style::default().fg(WARM_WHITE),
             ),
-        ]),
-        Line::from(vec![
-            Span::styled("Adapters (Active/Total): ", Style::default().fg(MUTED_GREY)),
+            Span::styled("   Adapters: ", Style::default().fg(MUTED_GREY)),
             Span::styled(
-                format!("{active_adapters}/{}", state.adapters.len()),
+                format!("{active_adapters}/{} ACTIVE", state.adapters.len()),
                 Style::default().fg(HEALTHY_GREEN),
             ),
         ]),
@@ -958,16 +962,30 @@ fn render_overview(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
                 } else {
                     "BROKEN"
                 },
-                Style::default().fg(if state.audit_chain_ok {
-                    HEALTHY_GREEN
-                } else {
-                    CRIT_RED
-                }),
+                Style::default()
+                    .fg(if state.audit_chain_ok {
+                        HEALTHY_GREEN
+                    } else {
+                        CRIT_RED
+                    })
+                    .add_modifier(Modifier::BOLD),
             ),
+        ]),
+        Line::from(""),
+        Line::from(vec![
+            Span::styled("[1.Observe]", Style::default().fg(INFO_SKY)),
+            Span::styled("─▶", Style::default().fg(BURNT_ORANGE)),
+            Span::styled("[2.Drift]", Style::default().fg(WARN_YELLOW)),
+            Span::styled("─▶", Style::default().fg(BURNT_ORANGE)),
+            Span::styled("[3.Impact]", Style::default().fg(BURNT_ORANGE)),
+            Span::styled("─▶", Style::default().fg(BURNT_ORANGE)),
+            Span::styled("[4.Recover]", Style::default().fg(HEALTHY_GREEN)),
         ]),
     ];
     frame.render_widget(
-        Paragraph::new(kpis).block(panel_block("Workspace Summary")),
+        Paragraph::new(kpis)
+            .wrap(Wrap { trim: true })
+            .block(panel_block("Workspace Summary & Pipeline")),
         cols[0],
     );
 
@@ -980,19 +998,26 @@ fn render_overview(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
             } else {
                 Style::default().fg(CRIT_RED)
             };
+            let scen_style = if s.scenario == "baseline" {
+                Style::default().fg(MUTED_GREY)
+            } else {
+                Style::default()
+                    .fg(WARN_YELLOW)
+                    .add_modifier(Modifier::BOLD)
+            };
             Row::new(vec![
                 Cell::from(s.label.clone()),
                 Cell::from(if s.online { "ONLINE" } else { "OFFLINE" }).style(status_style),
-                Cell::from(s.scenario.clone()),
+                Cell::from(s.scenario.clone()).style(scen_style),
             ])
         })
         .collect();
     let table = Table::new(
         rows,
         [
-            Constraint::Percentage(38),
-            Constraint::Percentage(24),
-            Constraint::Percentage(38),
+            Constraint::Percentage(36),
+            Constraint::Percentage(20),
+            Constraint::Percentage(44),
         ],
     )
     .header(
@@ -1001,6 +1026,92 @@ fn render_overview(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
     )
     .block(panel_block("Live Simulator Health"));
     frame.render_widget(table, cols[1]);
+
+    // Bottom visual telemetry row: Latency Sparkline + Blast-Radius Gauge + HTTP Status BarChart
+    let charts = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([
+            Constraint::Percentage(38),
+            Constraint::Percentage(30),
+            Constraint::Percentage(32),
+        ])
+        .split(vsplit[1]);
+
+    let lat_data: Vec<u64> = state
+        .observations
+        .iter()
+        .take(24)
+        .rev()
+        .map(|o| o.latency_ms.max(1))
+        .collect();
+    let spark_title = if lat_data.is_empty() {
+        "Latency Sparkline (no samples)".to_string()
+    } else {
+        let avg = lat_data.iter().sum::<u64>() / lat_data.len() as u64;
+        format!("Latency Trend (avg {avg}ms)")
+    };
+    let spark = Sparkline::default()
+        .block(panel_block(&spark_title))
+        .data(&lat_data)
+        .style(Style::default().fg(BURNT_ORANGE).bg(SURFACE_BG));
+    frame.render_widget(spark, charts[0]);
+
+    let (score, blast) = state
+        .impact_runs
+        .first()
+        .map(|r| {
+            (
+                r.overall_impact_score.clamp(0, 100) as u16,
+                r.blast_radius_count,
+            )
+        })
+        .unwrap_or((0, 0));
+    let gauge_color = if score >= 50 {
+        CRIT_RED
+    } else if score >= 25 {
+        WARN_YELLOW
+    } else {
+        HEALTHY_GREEN
+    };
+    let gauge = Gauge::default()
+        .block(panel_block("Latest Blast-Radius Risk"))
+        .gauge_style(Style::default().fg(gauge_color).bg(GRAPHITE_BG))
+        .percent(score)
+        .label(format!("{score}/100 ({blast} node(s))"));
+    frame.render_widget(gauge, charts[1]);
+
+    let ok_2xx = state
+        .observations
+        .iter()
+        .filter(|o| matches!(o.status_code, Some(c) if (200..400).contains(&c)))
+        .count() as u64;
+    let err_429 = state
+        .observations
+        .iter()
+        .filter(|o| o.status_code == Some(429))
+        .count() as u64;
+    let err_other = (state.observations.len() as u64).saturating_sub(ok_2xx + err_429);
+    let status_bars = BarChart::default()
+        .block(panel_block("HTTP Status Breakdown"))
+        .bar_width(6)
+        .bar_gap(3)
+        .data(
+            BarGroup::default().bars(&[
+                Bar::default()
+                    .value(ok_2xx)
+                    .label(Line::from("2xx"))
+                    .style(Style::default().fg(HEALTHY_GREEN)),
+                Bar::default()
+                    .value(err_429)
+                    .label(Line::from("429"))
+                    .style(Style::default().fg(WARN_YELLOW)),
+                Bar::default()
+                    .value(err_other)
+                    .label(Line::from("Err"))
+                    .style(Style::default().fg(CRIT_RED)),
+            ]),
+        );
+    frame.render_widget(status_bars, charts[2]);
 }
 
 fn render_endpoints(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
@@ -1175,6 +1286,59 @@ fn render_impact(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
         );
         return;
     };
+    let vsplit = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([Constraint::Length(6), Constraint::Min(6)])
+        .split(area);
+    let top_cols = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Percentage(42), Constraint::Percentage(58)])
+        .split(vsplit[0]);
+
+    let score = run.overall_impact_score.clamp(0, 100) as u16;
+    let gauge_col = if score >= 50 {
+        CRIT_RED
+    } else if score >= 25 {
+        WARN_YELLOW
+    } else {
+        HEALTHY_GREEN
+    };
+    let gauge = Gauge::default()
+        .block(panel_block("Latest Impact Score"))
+        .gauge_style(Style::default().fg(gauge_col).bg(GRAPHITE_BG))
+        .percent(score)
+        .label(format!("{score}/100 · blast={}", run.blast_radius_count));
+    frame.render_widget(gauge, top_cols[0]);
+
+    let bars: Vec<Bar<'_>> = state
+        .impact_runs
+        .iter()
+        .take(6)
+        .rev()
+        .enumerate()
+        .map(|(idx, r)| {
+            let s = r.overall_impact_score.clamp(0, 100) as u64;
+            let col = if s >= 50 {
+                CRIT_RED
+            } else if s >= 25 {
+                WARN_YELLOW
+            } else {
+                HEALTHY_GREEN
+            };
+            Bar::default()
+                .value(s)
+                .label(Line::from(format!("R{}", idx + 1)))
+                .style(Style::default().fg(col))
+        })
+        .collect();
+    let bar_chart = BarChart::default()
+        .block(panel_block("Recent Impact Runs (0-100)"))
+        .bar_width(4)
+        .bar_gap(2)
+        .max(100)
+        .data(BarGroup::default().bars(&bars));
+    frame.render_widget(bar_chart, top_cols[1]);
+
     let rows: Vec<Row<'_>> = run
         .findings
         .iter()
@@ -1210,7 +1374,7 @@ fn render_impact(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {
             .style(Style::default().fg(MUTED_GREY)),
     )
     .block(panel_block(&title));
-    frame.render_widget(table, area);
+    frame.render_widget(table, vsplit[1]);
 }
 
 fn render_adapters(frame: &mut Frame<'_>, area: Rect, state: &TuiState) {

@@ -110,7 +110,7 @@ export function DocsView({ onNavigate }: DocsViewProps) {
         </div>
         <div className="row">
           <a
-            href="https://tejas-ingle.github.io/APIResilience-X/"
+            href="https://tejas-952007.github.io/APIResilience-X/"
             target="_blank"
             rel="noopener noreferrer"
             className="badge info"

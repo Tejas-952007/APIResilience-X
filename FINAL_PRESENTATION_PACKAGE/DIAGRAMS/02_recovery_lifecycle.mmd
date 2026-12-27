@@ -1,0 +1,6 @@
+flowchart LR
+    S1["1. Observe & Fingerprint<br/>Live HTTP + Stats"] --> S2["2. Detect Drift<br/>SOFT_BREAKING 0.95"]
+    S2 --> S3["3. Map Blast Radius<br/>crm-sync + checkout-wf"]
+    S3 --> S4["4. Propose & Validate<br/>RenameField + SHA-256"]
+    S4 --> S5["5. Regress & Approve<br/>JSON Schema + Human"]
+    S5 --> S6["6. Activate & Verify<br/>Blast Radius 2 -> 0"]

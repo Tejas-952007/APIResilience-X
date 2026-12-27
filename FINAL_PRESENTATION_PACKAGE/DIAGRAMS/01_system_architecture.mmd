@@ -1,0 +1,16 @@
+flowchart TD
+    CLI["arx-cli (CLI · Axum :8080 · Simulators :9101-9103 · Ratatui TUI)"]
+    PROBE["arx-probe (SSRF Guard · Bounded HTTP · Depth-64 JSON · Redaction)"]
+    DRIFT["arx-drift (Fingerprinter · 6-Dim Drift · Impact Engine)"]
+    ADAPTER["arx-adapter (TransformOp AST · SHA-256 Pinning · Regression Gate)"]
+    STORE["arx-store (SQLite WAL V1-V8 · Atomic Outbox · Hash-Chained JSONL)"]
+    CORE["arx-core (Domain DTOs · Port Traits · Error Types)"]
+
+    CLI --> PROBE
+    CLI --> DRIFT
+    CLI --> ADAPTER
+    CLI --> STORE
+    PROBE --> CORE
+    DRIFT --> CORE
+    ADAPTER --> CORE
+    STORE --> CORE
