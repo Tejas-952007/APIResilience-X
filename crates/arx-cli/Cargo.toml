@@ -1,0 +1,30 @@
+[package]
+name = "arx-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "CLI entrypoint, structured logging, and Axum health/proxy server for APIResilience-X."
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "arx"
+path = "src/main.rs"
+
+[dependencies]
+arx-core.workspace = true
+arx-probe.workspace = true
+arx-drift.workspace = true
+arx-adapter.workspace = true
+arx-store.workspace = true
+axum.workspace = true
+clap.workspace = true
+crossterm.workspace = true
+ratatui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+reqwest.workspace = true

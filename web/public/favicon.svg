@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Left X Dark Graphite Arms -->
+  <path
+    d="M12 10H23L34 25L29 32L12 17V10Z"
+    fill="#25272D"
+    stroke="#3F434E"
+    stroke-width="1.5"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M12 54H23L34 39L29 32L12 47V54Z"
+    fill="#25272D"
+    stroke="#3F434E"
+    stroke-width="1.5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Right X Burnt Orange Wings -->
+  <path
+    d="M30 32L43 10H54L39 32L54 54H43L30 32Z"
+    fill="#F07836"
+    stroke="#F68B50"
+    stroke-width="1.2"
+    stroke-linejoin="round"
+  />
+
+  <!-- Inner Graphite Bevel on Right Wings -->
+  <path
+    d="M36 32L46 15H50L39.5 32L50 49H46L36 32Z"
+    fill="#18191C"
+    opacity="0.35"
+  />
+
+  <!-- Circuit Traces from 3 Input Nodes to Center Hub -->
+  <path d="M13 15L29 32" stroke="#F4E8DC" stroke-width="2" stroke-linecap="round" />
+  <path d="M9 32H29" stroke="#F07836" stroke-width="2.5" stroke-linecap="round" />
+  <path d="M13 49L29 32" stroke="#F4E8DC" stroke-width="2" stroke-linecap="round" />
+
+  <!-- Output Trace + Right Chevron Arrow -->
+  <path d="M33 32H47" stroke="#F4E8DC" stroke-width="2.2" stroke-linecap="round" />
+  <path
+    d="M48 25L56 32L48 39L45 36L49.5 32L45 28L48 25Z"
+    fill="#F07836"
+  />
+
+  <!-- Top-Left, Mid-Left, Bottom-Left Input Nodes -->
+  <circle cx="13" cy="15" r="5" fill="#18191C" stroke="#F4E8DC" stroke-width="2" />
+  <circle cx="13" cy="15" r="2.4" fill="#F07836" />
+
+  <circle cx="8" cy="32" r="5" fill="#18191C" stroke="#F4E8DC" stroke-width="2" />
+  <circle cx="8" cy="32" r="2.4" fill="#F07836" />
+
+  <circle cx="13" cy="49" r="5" fill="#18191C" stroke="#F4E8DC" stroke-width="2" />
+  <circle cx="13" cy="49" r="2.4" fill="#F07836" />
+
+  <!-- Central Hub Node -->
+  <circle cx="30" cy="32" r="5.5" fill="#18191C" stroke="#F4E8DC" stroke-width="2.2" />
+  <circle cx="30" cy="32" r="2.7" fill="#F07836" />
+</svg>

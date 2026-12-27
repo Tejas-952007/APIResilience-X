@@ -1,0 +1,56 @@
+:root {
+  /* Surfaces — Graphite & Layered Elevation */
+  --bg-canvas: #18191c;
+  --bg-recessed: #1e2025;
+  --bg-surface: #25272d;
+  --bg-hover: #2e3138;
+
+  /* Brand Accent — Burnt Orange */
+  --accent: #f07836;
+  --accent-hover: #f68b50;
+  --accent-tint: rgba(240, 120, 54, 0.14);
+
+  /* Typography Colors (WCAG AA/AAA verified on #18191C & #25272D) */
+  --text-primary: #f4e8dc;
+  --text-muted: #b4bcc8;
+  --text-on-accent: #18191c;
+
+  /* Semantic Status Colors (Strictly distinct from Burnt Orange) */
+  --status-ok-border: #22c55e;
+  --status-ok-text: #86efac;
+  --status-ok-bg: rgba(34, 197, 94, 0.12);
+
+  --status-warn-border: #eab308;
+  --status-warn-text: #fde047;
+  --status-warn-bg: rgba(234, 179, 8, 0.12);
+
+  --status-bad-border: #ef4444;
+  --status-bad-text: #fca5a5;
+  --status-bad-bg: rgba(239, 68, 68, 0.12);
+
+  --status-info-border: #38bdf8;
+  --status-info-text: #7dd3fc;
+  --status-info-bg: rgba(56, 189, 248, 0.12);
+
+  /* Borders & Focus */
+  --border-subtle: #30333b;
+  --border-strong: #3f434e;
+  --focus-ring: 2px solid #f07836;
+
+  /* Typography Scale */
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Spacing & Radii */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+
+  /* Layout Dimensions */
+  --rail-width: 220px;
+  --topbar-height: 52px;
+}

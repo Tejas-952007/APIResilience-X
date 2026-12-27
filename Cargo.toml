@@ -1,0 +1,47 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/arx-core",
+    "crates/arx-probe",
+    "crates/arx-drift",
+    "crates/arx-adapter",
+    "crates/arx-store",
+    "crates/arx-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[workspace.dependencies]
+arx-core = { path = "crates/arx-core" }
+arx-probe = { path = "crates/arx-probe" }
+arx-drift = { path = "crates/arx-drift" }
+arx-adapter = { path = "crates/arx-adapter" }
+arx-store = { path = "crates/arx-store" }
+
+async-trait = "0.1"
+axum = "0.7"
+clap = { version = "4.5", features = ["derive", "env"] }
+crossterm = "0.28"
+hex = "0.4"
+jsonschema = "0.18"
+ratatui = "0.29"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+thiserror = "2.0"
+tokio = { version = "1.40", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "json"] }
+url = "2.5"

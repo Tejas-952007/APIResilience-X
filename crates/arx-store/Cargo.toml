@@ -1,0 +1,17 @@
+[package]
+name = "arx-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "SQLite WAL persistence, migrations, and hash-chained JSONL audit log for APIResilience-X."
+
+[lints]
+workspace = true
+
+[dependencies]
+arx-core.workspace = true
+hex.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

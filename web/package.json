@@ -1,0 +1,23 @@
+{
+  "name": "arx-console",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test:academy": "tsc --target ES2020 --module ES2020 --moduleResolution node --esModuleInterop --strict --outDir node_modules/.cache/academy-test src/academy/engine.ts src/academy/recoveryWizard.ts src/topology/graphEngine.ts && printf '{\"type\":\"module\"}\n' > node_modules/.cache/academy-test/package.json && node --test tests/engine.test.mjs tests/recoveryWizard.test.mjs tests/topology.test.mjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}

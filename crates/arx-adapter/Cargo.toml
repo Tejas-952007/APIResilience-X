@@ -1,0 +1,17 @@
+[package]
+name = "arx-adapter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure-data TransformOp AST validation, sandbox boundary, and contract validation for APIResilience-X."
+
+[lints]
+workspace = true
+
+[dependencies]
+arx-core.workspace = true
+hex.workspace = true
+jsonschema.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
